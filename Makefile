@@ -21,6 +21,7 @@ help:
 
 # Tool versions
 GOLANGCI_LINT_VERSION := v2.14.0
+OAPI_CODEGEN_VERSION := v2.9.0
 
 # Build variables
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
@@ -88,9 +89,10 @@ generate-schema:
 .PHONY: generate-api
 generate-api:
 	@echo "Generating API clients from OpenAPI specs..."
-	@go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest \
+	@go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@$(OAPI_CODEGEN_VERSION) \
 		--config api/v0/sync-codegen.yaml \
-		api/v0/sync.yaml > internal/api/client/sync_client.gen.go
+		-o internal/api/client/sync_client.gen.go \
+		api/v0/sync.yaml
 	@echo "API clients generated successfully!"
 
 .PHONY: generate
