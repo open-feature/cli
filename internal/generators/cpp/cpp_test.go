@@ -89,6 +89,12 @@ func TestFormatDefaultValue_Integer(t *testing.T) {
 		{name: "int", input: int(42), expected: "42"},
 		{name: "int64", input: int64(100), expected: "100"},
 		{name: "float64 from json", input: float64(50), expected: "50"},
+		{name: "float32 whole number", input: float32(25), expected: "25"},
+		{name: "int64 min", input: int64(math.MinInt64), expected: "std::numeric_limits<int64_t>::min()"},
+		{name: "float64 min int64", input: float64(-0x1p63), expected: "std::numeric_limits<int64_t>::min()"},
+		{name: "float32 min int64", input: float32(-0x1p63), expected: "std::numeric_limits<int64_t>::min()"},
+		{name: "int64 max", input: int64(math.MaxInt64), expected: "9223372036854775807"},
+		{name: "uint64 max int64", input: uint64(math.MaxInt64), expected: "9223372036854775807"},
 	}
 
 	for _, tc := range testCases {
@@ -150,7 +156,11 @@ func TestToValueLiteral_Primitives(t *testing.T) {
 		{name: "string with quotes", input: `he said "hi"`, expected: `openfeature::Value(std::string("he said \"hi\""))`},
 		{name: "int", input: int(42), expected: "openfeature::Value(static_cast<int64_t>(42))"},
 		{name: "int64", input: int64(100), expected: "openfeature::Value(static_cast<int64_t>(100))"},
+		{name: "int64 min", input: int64(math.MinInt64), expected: "openfeature::Value(static_cast<int64_t>(std::numeric_limits<int64_t>::min()))"},
+		{name: "uint64 above int64 max", input: uint64(math.MaxInt64) + 1, expected: "openfeature::Value(static_cast<double>(9.223372036854776e+18))"},
+		{name: "float64 min int64", input: float64(-0x1p63), expected: "openfeature::Value(static_cast<int64_t>(std::numeric_limits<int64_t>::min()))"},
 		{name: "float64", input: float64(3.14), expected: "openfeature::Value(static_cast<double>(3.14))"},
+		{name: "float64 above int64 max", input: float64(0x1p63), expected: "openfeature::Value(static_cast<double>(9.223372036854776e+18))"},
 	}
 
 	for _, tc := range testCases {
@@ -567,6 +577,107 @@ func TestGenerate_EmbeddedNulBytes(t *testing.T) {
 
 			if err := generator.Generate(params); err == nil {
 				t.Fatalf("expected Generate to reject embedded NUL byte for %s, got nil", tc.name)
+			}
+		})
+	}
+}
+
+func TestGenerate_ReservedIdentifierCollisions(t *testing.T) {
+	testCases := []struct {
+		name string
+		key  string
+	}{
+		{name: "GeneratedClient kebab", key: "generated-client"},
+		{name: "GeneratedClient snake", key: "generated_client"},
+		{name: "GeneratedClient pascal", key: "GeneratedClient"},
+		{name: "NULL lowercase", key: "null"},
+		{name: "NULL uppercase", key: "NULL"},
+		{name: "NULL titlecase", key: "Null"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			fs := afero.NewMemMapFs()
+			filesystem.SetFileSystem(fs)
+
+			flagSet := &flagset.Flagset{
+				Flags: []flagset.Flag{
+					{
+						Key:          tc.key,
+						Type:         flagset.BoolType,
+						DefaultValue: true,
+					},
+				},
+			}
+
+			generator := NewGenerator(flagSet)
+			params := &generators.Params[Params]{
+				OutputPath: "output",
+				Custom:     Params{Namespace: "ns"},
+			}
+
+			if err := generator.Generate(params); err == nil {
+				t.Fatalf("expected Generate to reject reserved identifier collision for key %q, got nil", tc.key)
+			}
+		})
+	}
+}
+
+func TestGenerate_IntegerDefaultValueValidation(t *testing.T) {
+	testCases := []struct {
+		name    string
+		value   any
+		wantErr bool
+	}{
+		{name: "int64 min", value: int64(math.MinInt64), wantErr: false},
+		{name: "float64 min int64", value: float64(-0x1p63), wantErr: false},
+		{name: "float64 largest below 2^63", value: math.Nextafter(0x1p63, 0), wantErr: false},
+		{name: "float32 min int64", value: float32(-0x1p63), wantErr: false},
+		{name: "int64 max", value: int64(math.MaxInt64), wantErr: false},
+		{name: "uint64 max int64", value: uint64(math.MaxInt64), wantErr: false},
+		{name: "uint32 max", value: uint32(math.MaxUint32), wantErr: false},
+		{name: "zero int", value: int(0), wantErr: false},
+		{name: "float64 2^63 overflows int64", value: float64(0x1p63), wantErr: true},
+		{name: "float64 just below -2^63", value: math.Nextafter(-0x1p63, math.Inf(-1)), wantErr: true},
+		{name: "float32 2^63 overflows int64", value: float32(0x1p63), wantErr: true},
+		{name: "float64 underflows int64", value: float64(-1e20), wantErr: true},
+		{name: "float64 fractional", value: float64(1.5), wantErr: true},
+		{name: "float32 fractional", value: float32(1.5), wantErr: true},
+		{name: "float64 NaN", value: math.NaN(), wantErr: true},
+		{name: "float64 positive Inf", value: math.Inf(1), wantErr: true},
+		{name: "float64 negative Inf", value: math.Inf(-1), wantErr: true},
+		{name: "uint64 overflows int64", value: uint64(math.MaxInt64) + 1, wantErr: true},
+		{name: "non-numeric string", value: "42", wantErr: true},
+		{name: "nil", value: nil, wantErr: true},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			fs := afero.NewMemMapFs()
+			filesystem.SetFileSystem(fs)
+
+			flagSet := &flagset.Flagset{
+				Flags: []flagset.Flag{
+					{
+						Key:          "intFlag",
+						Type:         flagset.IntType,
+						DefaultValue: tc.value,
+					},
+				},
+			}
+
+			generator := NewGenerator(flagSet)
+			params := &generators.Params[Params]{
+				OutputPath: "output",
+				Custom:     Params{Namespace: "ns"},
+			}
+
+			err := generator.Generate(params)
+			if tc.wantErr && err == nil {
+				t.Fatalf("expected Generate to reject integer default value %v (%T), got nil", tc.value, tc.value)
+			}
+			if !tc.wantErr && err != nil {
+				t.Fatalf("expected Generate to accept integer default value %v (%T), got error: %v", tc.value, tc.value, err)
 			}
 		})
 	}

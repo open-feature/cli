@@ -6,6 +6,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"text/template"
 
@@ -153,6 +154,63 @@ func containsNulByte(value any) bool {
 	return false
 }
 
+func int64Value(value any) (int64, error) {
+	switch v := value.(type) {
+	case int:
+		return int64(v), nil
+	case int8:
+		return int64(v), nil
+	case int16:
+		return int64(v), nil
+	case int32:
+		return int64(v), nil
+	case int64:
+		return v, nil
+	case uint8:
+		return int64(v), nil
+	case uint16:
+		return int64(v), nil
+	case uint32:
+		return int64(v), nil
+	case uint:
+		if uint64(v) > math.MaxInt64 {
+			return 0, fmt.Errorf("value %d exceeds int64 range", v)
+		}
+		return int64(v), nil
+	case uint64:
+		if v > math.MaxInt64 {
+			return 0, fmt.Errorf("value %d exceeds int64 range", v)
+		}
+		return int64(v), nil
+	case float32:
+		return floatToInt64(float64(v))
+	case float64:
+		return floatToInt64(v)
+	default:
+		return 0, fmt.Errorf("unsupported integer type %T", value)
+	}
+}
+
+func floatToInt64(f float64) (int64, error) {
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return 0, fmt.Errorf("non-finite float %v", f)
+	}
+	if math.Trunc(f) != f {
+		return 0, fmt.Errorf("non-integral float %v", f)
+	}
+	if f < -0x1p63 || f >= 0x1p63 {
+		return 0, fmt.Errorf("value %v outside int64 range", f)
+	}
+	return int64(f), nil
+}
+
+func formatInt64Literal(v int64) string {
+	if v == math.MinInt64 {
+		return "std::numeric_limits<int64_t>::min()"
+	}
+	return strconv.FormatInt(v, 10)
+}
+
 func validateFlagset(fs *flagset.Flagset) error {
 	if fs == nil {
 		return nil
@@ -166,7 +224,17 @@ func validateFlagset(fs *flagset.Flagset) error {
 		if !isValidCppIdentifier(constName) || !isValidCppIdentifier(methodName) {
 			return fmt.Errorf("flag key %q does not produce valid C++ identifiers (constant %q, method %q)", flag.Key, constName, methodName)
 		}
+		if methodName == "GeneratedClient" {
+			return fmt.Errorf("flag key %q produces method name %q which collides with the GeneratedClient class", flag.Key, methodName)
+		}
+		if constName == "NULL" {
+			return fmt.Errorf("flag key %q produces constant name %q which collides with the C++ NULL macro", flag.Key, constName)
+		}
 		switch flag.Type {
+		case flagset.IntType:
+			if _, err := int64Value(flag.DefaultValue); err != nil {
+				return fmt.Errorf("flag %q default value %v is not a valid int64: %w", flag.Key, flag.DefaultValue, err)
+			}
 		case flagset.StringType:
 			if strings.ContainsRune(fmt.Sprintf("%v", flag.DefaultValue), 0) {
 				return fmt.Errorf("flag %q default value contains an embedded NUL byte", flag.Key)
@@ -191,14 +259,10 @@ func FormatDefaultValue(flag flagset.Flag) string {
 		}
 		return "false"
 	case flagset.IntType:
-		switch v := flag.DefaultValue.(type) {
-		case float64:
-			return fmt.Sprintf("%d", int64(v))
-		case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
-			return fmt.Sprintf("%d", v)
-		default:
-			return fmt.Sprintf("%v", flag.DefaultValue)
+		if n, err := int64Value(flag.DefaultValue); err == nil {
+			return formatInt64Literal(n)
 		}
+		return fmt.Sprintf("%v", flag.DefaultValue)
 	case flagset.FloatType:
 		if f, ok := flag.DefaultValue.(float64); ok && (math.IsNaN(f) || math.IsInf(f, 0)) {
 			return formatNonFiniteDouble(f)
@@ -238,8 +302,21 @@ func ToValueLiteral(value any) string {
 		return fmt.Sprintf("openfeature::Value(%t)", val)
 	case string:
 		return fmt.Sprintf("openfeature::Value(std::string(%s))", QuoteCppString(val))
-	case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
-		return fmt.Sprintf("openfeature::Value(static_cast<int64_t>(%v))", val)
+	case int, int8, int16, int32, int64, uint8, uint16, uint32:
+		if n, err := int64Value(val); err == nil {
+			return fmt.Sprintf("openfeature::Value(static_cast<int64_t>(%s))", formatInt64Literal(n))
+		}
+		return "openfeature::Value()"
+	case uint:
+		if uint64(val) <= math.MaxInt64 {
+			return fmt.Sprintf("openfeature::Value(static_cast<int64_t>(%s))", formatInt64Literal(int64(val)))
+		}
+		return floatToValueLiteral(float64(val))
+	case uint64:
+		if val <= math.MaxInt64 {
+			return fmt.Sprintf("openfeature::Value(static_cast<int64_t>(%s))", formatInt64Literal(int64(val)))
+		}
+		return floatToValueLiteral(float64(val))
 	case float32:
 		return floatToValueLiteral(float64(val))
 	case float64:
@@ -257,8 +334,8 @@ func floatToValueLiteral(f float64) string {
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return fmt.Sprintf("openfeature::Value(%s)", formatNonFiniteDouble(f))
 	}
-	if fmt.Sprintf("%.17g", f) == fmt.Sprintf("%.0f", f) {
-		return fmt.Sprintf("openfeature::Value(static_cast<int64_t>(%.0f))", f)
+	if n, err := floatToInt64(f); err == nil {
+		return fmt.Sprintf("openfeature::Value(static_cast<int64_t>(%s))", formatInt64Literal(n))
 	}
 	return fmt.Sprintf("openfeature::Value(static_cast<double>(%v))", f)
 }

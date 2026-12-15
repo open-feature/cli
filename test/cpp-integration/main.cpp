@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -58,6 +59,8 @@ int main() {
   ok &= Check(edgecase::FlagKeys::TRAILING_BACKSLASH_FLAG ==
                   "trailingBackslashFlag",
               "TRAILING_BACKSLASH_FLAG key mismatch");
+  ok &= Check(edgecase::FlagKeys::MIN_INT_64_FLAG == "minInt64Flag",
+              "MIN_INT_64_FLAG key mismatch");
 
   openfeature::Value theme_value(std::map<std::string, openfeature::Value>{
       {"primaryColor", openfeature::Value(std::string("#112233"))},
@@ -164,6 +167,11 @@ int main() {
       testnamespace::GetClient("custom-domain");
   ok &= Check(domain_client.EnableFeatureA() == false,
               "domain_client.EnableFeatureA() != false");
+
+  // Edge-case generated client (uses default values when not registered)
+  edgecase::GeneratedClient edge_client = edgecase::GetClient();
+  ok &= Check(edge_client.MinInt64Flag() == std::numeric_limits<int64_t>::min(),
+              "edge_client.MinInt64Flag() != INT64_MIN");
 
   api.Shutdown();
 
