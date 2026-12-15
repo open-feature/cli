@@ -10,6 +10,7 @@
 #include <unordered_map>
 
 #include "generated/openfeature.h"
+#include "generated_edge/openfeature.h"
 #include "openfeature/evaluation_context.h"
 #include "openfeature/flag.h"
 #include "openfeature/flag_metadata.h"
@@ -54,6 +55,9 @@ int main() {
   ok &= Check(testnamespace::FlagKeys::THEME_CUSTOMIZATION ==
                   "themeCustomization",
               "THEME_CUSTOMIZATION key mismatch");
+  ok &= Check(edgecase::FlagKeys::TRAILING_BACKSLASH_FLAG ==
+                  "trailingBackslashFlag",
+              "TRAILING_BACKSLASH_FLAG key mismatch");
 
   openfeature::Value theme_value(std::map<std::string, openfeature::Value>{
       {"primaryColor", openfeature::Value(std::string("#112233"))},

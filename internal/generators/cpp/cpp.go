@@ -95,21 +95,21 @@ func QuoteCppString(s string) string {
 }
 
 // FormatComment prefixes every line of text with prefix so multiline strings
-// remain safely inside C++ line comments, and inserts a guard comment line
-// after any line ending in a backslash to prevent C++ phase-2 line splicing.
+// remain safely inside C++ line comments, and appends a trailing comment guard
+// on any line ending in a backslash to prevent C++ phase-2 line splicing and
+// -Wcomment warnings.
 func FormatComment(prefix, text string) string {
 	normalized := strings.ReplaceAll(text, "\r\n", "\n")
 	normalized = strings.ReplaceAll(normalized, "\r", "\n")
 	lines := strings.Split(normalized, "\n")
-	guard := strings.TrimRight(prefix, " \t")
-	out := make([]string, 0, len(lines))
-	for _, line := range lines {
-		out = append(out, prefix+line)
-		if strings.HasSuffix(strings.TrimRight(line, " \t"), `\`) {
-			out = append(out, guard)
+	for i, line := range lines {
+		if trimmed := strings.TrimRight(line, " \t\v\f"); strings.HasSuffix(trimmed, `\`) {
+			lines[i] = prefix + trimmed + " //"
+		} else {
+			lines[i] = prefix + line
 		}
 	}
-	return strings.Join(out, "\n")
+	return strings.Join(lines, "\n")
 }
 
 func isValidCppIdentifier(name string) bool {
@@ -148,11 +148,7 @@ func containsNulByte(value any) bool {
 			}
 		}
 	case []any:
-		for _, elem := range val {
-			if containsNulByte(elem) {
-				return true
-			}
-		}
+		return slices.ContainsFunc(val, containsNulByte)
 	}
 	return false
 }

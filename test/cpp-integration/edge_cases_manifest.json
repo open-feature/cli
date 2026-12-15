@@ -1,0 +1,10 @@
+{
+  "$schema": "../../schema/v0/flag-manifest.json",
+  "flags": {
+    "trailingBackslashFlag": {
+      "flagType": "boolean",
+      "defaultValue": false,
+      "description": "Description ending with backslash\\\nFollowed by spaces\\  \nFollowed by tab\\\t\nAnd normal line"
+    }
+  }
+}

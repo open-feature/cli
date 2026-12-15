@@ -303,13 +303,43 @@ func TestFormatComment_TrailingBackslash(t *testing.T) {
 			name:     "single line ending in backslash",
 			prefix:   "// ",
 			text:     `Ends with \`,
-			expected: "// Ends with \\\n//",
+			expected: "// Ends with \\ //",
 		},
 		{
 			name:     "trailing backslash with spaces before newline",
 			prefix:   "  // ",
 			text:     "Line 1\\  \nLine 2\\",
-			expected: "  // Line 1\\  \n  //\n  // Line 2\\\n  //",
+			expected: "  // Line 1\\ //\n  // Line 2\\ //",
+		},
+		{
+			name:     "trailing backslash with tab before newline",
+			prefix:   "// ",
+			text:     "Line 1\\\t\nLine 2",
+			expected: "// Line 1\\ //\n// Line 2",
+		},
+		{
+			name:     "trailing backslash with vertical tab and form feed before newline",
+			prefix:   "// ",
+			text:     "Line 1\\\v\nLine 2\\\f",
+			expected: "// Line 1\\ //\n// Line 2\\ //",
+		},
+		{
+			name:     "lone backslash",
+			prefix:   "// ",
+			text:     `\`,
+			expected: "// \\ //",
+		},
+		{
+			name:     "double backslash",
+			prefix:   "// ",
+			text:     `Ends with \\`,
+			expected: "// Ends with \\\\ //",
+		},
+		{
+			name:     "trailing backslash followed by CRLF",
+			prefix:   "// ",
+			text:     "Line 1\\\r\nLine 2",
+			expected: "// Line 1\\ //\n// Line 2",
 		},
 	}
 
@@ -318,6 +348,11 @@ func TestFormatComment_TrailingBackslash(t *testing.T) {
 			got := FormatComment(tc.prefix, tc.text)
 			if got != tc.expected {
 				t.Fatalf("FormatComment(%q, %q) = %q; want %q", tc.prefix, tc.text, got, tc.expected)
+			}
+			for line := range strings.SplitSeq(got, "\n") {
+				if strings.HasSuffix(strings.TrimRight(line, " \t\v\f"), `\`) {
+					t.Fatalf("FormatComment(%q, %q) emitted line ending in backslash %q", tc.prefix, tc.text, line)
+				}
 			}
 		})
 	}
@@ -354,10 +389,15 @@ func TestGenerate_MultilineDescription(t *testing.T) {
 	}
 
 	content := string(data)
-	if !strings.Contains(content, "// Flag key for Enable checkout\n// Used by production\\\n//\ninline constexpr std::string_view CHECKOUT_FLAG") {
+	for line := range strings.SplitSeq(content, "\n") {
+		if strings.HasSuffix(strings.TrimRight(line, " \t\v\f"), `\`) {
+			t.Fatalf("Generated header contains line ending in backslash %q:\n%s", line, content)
+		}
+	}
+	if !strings.Contains(content, "// Flag key for Enable checkout\n// Used by production\\ //\ninline constexpr std::string_view CHECKOUT_FLAG") {
 		t.Fatalf("FlagKeys comment not properly guarded against line splicing:\n%s", content)
 	}
-	if !strings.Contains(content, "  // Enable checkout\n  // Used by production\\\n  //\n  bool CheckoutFlag() const") {
+	if !strings.Contains(content, "  // Enable checkout\n  // Used by production\\ //\n  bool CheckoutFlag() const") {
 		t.Fatalf("GeneratedClient comment not properly guarded against line splicing:\n%s", content)
 	}
 }

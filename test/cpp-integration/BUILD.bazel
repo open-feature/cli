@@ -12,6 +12,18 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "generated_edge_cases",
+    hdrs = ["generated_edge/openfeature.h"],
+    deps = [
+        "@openfeature_cpp_sdk//openfeature:client",
+        "@openfeature_cpp_sdk//openfeature:evaluation_context",
+        "@openfeature_cpp_sdk//openfeature:flag_evaluation_details",
+        "@openfeature_cpp_sdk//openfeature:openfeature_api",
+        "@openfeature_cpp_sdk//openfeature:value",
+    ],
+)
+
 cc_test(
     name = "integration_test",
     srcs = ["main.cpp"],
@@ -23,6 +35,7 @@ cc_test(
         "-Werror",
     ],
     deps = [
+        ":generated_edge_cases",
         ":generated_openfeature",
         "@openfeature_cpp_sdk//openfeature:evaluation_context",
         "@openfeature_cpp_sdk//openfeature:flag_metadata",

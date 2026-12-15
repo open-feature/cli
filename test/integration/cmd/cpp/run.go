@@ -48,6 +48,15 @@ func (t *Test) Run(ctx context.Context, client *dagger.Client, cli *dagger.Conta
 
 	generatedFiles := generated.Directory("/tmp/generated")
 
+	generatedEdge := cli.WithExec([]string{
+		"./cli", "generate", "cpp",
+		"--manifest=/src/test/cpp-integration/edge_cases_manifest.json",
+		"--output=/tmp/generated_edge",
+		"--namespace=edgecase",
+	})
+
+	generatedEdgeFiles := generatedEdge.Directory("/tmp/generated_edge")
+
 	installBazeliskCmd := fmt.Sprintf(
 		`ARCH=$(dpkg --print-architecture) && curl -fsSL "https://github.com/bazelbuild/bazelisk/releases/download/%s/bazelisk-linux-${ARCH}" -o /usr/local/bin/bazelisk && chmod +x /usr/local/bin/bazelisk`,
 		bazeliskVersion,
@@ -62,8 +71,9 @@ func (t *Test) Run(ctx context.Context, client *dagger.Client, cli *dagger.Conta
 		WithExec([]string{"sh", "-c", installBazeliskCmd}).
 		WithDirectory("/app", testFiles).
 		WithDirectory("/app/generated", generatedFiles).
+		WithDirectory("/app/generated_edge", generatedEdgeFiles).
 		WithWorkdir("/app").
-		WithExec([]string{"clang-format", "--style=file", "--dry-run", "-Werror", "generated/openfeature.h"}).
+		WithExec([]string{"clang-format", "--style=file", "--dry-run", "-Werror", "generated/openfeature.h", "generated_edge/openfeature.h"}).
 		WithExec([]string{"bazelisk", "test", "--test_output=errors", "//..."})
 
 	return cppContainer, nil
