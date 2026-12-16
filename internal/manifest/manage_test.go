@@ -135,3 +135,20 @@ func TestLoadFlagsFromDataDecodesYAML(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadFlagsFromDataRejectsAnEmptyDocument(t *testing.T) {
+	for _, data := range []string{"", "\n", "# only a comment\n"} {
+		flags, err := loadFlagsFromData([]byte(data))
+		assert.Error(t, err, "input %q should not load", data)
+		assert.Nil(t, flags)
+	}
+}
+
+func TestLoadFlagsFromDataReportsYAMLFlagErrors(t *testing.T) {
+	data := "flags:\n  - key: example\n    type: unsupported\n"
+
+	flags, err := loadFlagsFromData([]byte(data))
+	require.Error(t, err)
+	assert.Nil(t, flags)
+	assert.Contains(t, err.Error(), "unknown flag type")
+}
