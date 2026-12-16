@@ -152,3 +152,11 @@ func TestLoadFlagsFromDataReportsYAMLFlagErrors(t *testing.T) {
 	assert.Nil(t, flags)
 	assert.Contains(t, err.Error(), "unknown flag type")
 }
+
+func TestLoadFlagsFromDataRejectsYAMLWithoutFlags(t *testing.T) {
+	for _, data := range []string{"error: service unavailable\n", "just a string\n", "count: 3\n"} {
+		flags, err := loadFlagsFromData([]byte(data))
+		assert.Error(t, err, "input %q should not load", data)
+		assert.Nil(t, flags)
+	}
+}
