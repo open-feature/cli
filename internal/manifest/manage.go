@@ -15,6 +15,7 @@ import (
 	"github.com/open-feature/cli/internal/flagset"
 	"github.com/open-feature/cli/internal/logger"
 	"github.com/spf13/afero"
+	"go.yaml.in/yaml/v3"
 )
 
 const flagManifestSchemaURL = "https://raw.githubusercontent.com/open-feature/cli/refs/heads/main/schema/v0/flag-manifest.json"
@@ -191,21 +192,50 @@ func writeManifest(path string, manifest *initManifest) error {
 	return nil
 }
 
-// loadFlagsFromData attempts to load flags from JSON data using multiple formats
+// loadFlagsFromData attempts to load flags from JSON or YAML data using multiple formats.
 func loadFlagsFromData(data []byte) (*flagset.Flagset, error) {
-	// Try the standard manifest format first (with flags as object keys)
+	flags, jsonErr := loadFlagsFromJSON(data)
+	if jsonErr == nil {
+		return flags, nil
+	}
+
+	// A file source can be YAML: URLLooksLikeAFile accepts .yaml and .yml, so decode the
+	// document and run it through the same loaders instead of defining a second schema.
+	jsonData, err := yamlToJSON(data)
+	if err != nil {
+		return nil, jsonErr
+	}
+	if flags, err := loadFlagsFromJSON(jsonData); err == nil {
+		return flags, nil
+	}
+
+	return nil, jsonErr
+}
+
+// loadFlagsFromJSON tries the standard manifest format (flags as object keys) first,
+// then the source flags format (array-based).
+func loadFlagsFromJSON(data []byte) (*flagset.Flagset, error) {
 	var flags flagset.Flagset
 	if err := json.Unmarshal(data, &flags); err == nil {
 		return &flags, nil
 	}
 
-	// Fallback to source flags format (array-based)
 	loadedFlags, err := flagset.LoadFromSourceFlags(data)
 	if err != nil {
 		return nil, err
 	}
 
 	return &flagset.Flagset{Flags: *loadedFlags}, nil
+}
+
+// yamlToJSON re-encodes a YAML document as JSON so the JSON loaders can read it.
+func yamlToJSON(data []byte) ([]byte, error) {
+	var value any
+	if err := yaml.Unmarshal(data, &value); err != nil {
+		return nil, err
+	}
+
+	return json.Marshal(value)
 }
 
 // SaveToRemote saves flags to a remote URL using HTTP/HTTPS
