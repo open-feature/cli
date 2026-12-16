@@ -241,10 +241,20 @@ func yamlToJSON(data []byte) ([]byte, error) {
 	if err := yaml.Unmarshal(data, &value); err != nil {
 		return nil, err
 	}
-	if value == nil {
-		// An empty document, or one holding only comments, decodes to nothing. Loading
-		// it as an empty flag set would let a pull replace a manifest with no flags.
+	// Only the two shapes the loaders understand count as a flag source. Anything else,
+	// an empty document or a mapping with no flags field such as an error payload, would
+	// otherwise load as an empty flag set and let a pull replace a manifest with no flags.
+	switch typed := value.(type) {
+	case nil:
 		return nil, errors.New("document is empty")
+	case map[string]any:
+		if _, ok := typed["flags"]; !ok {
+			return nil, errors.New("document has no flags field")
+		}
+	case []any:
+		// A bare list of flags, the array form the loaders already accept.
+	default:
+		return nil, fmt.Errorf("document is a %T, not a flag source", value)
 	}
 
 	return json.Marshal(value)
