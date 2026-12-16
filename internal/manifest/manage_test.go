@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/open-feature/cli/internal/filesystem"
+	"github.com/open-feature/cli/internal/flagset"
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -102,4 +103,35 @@ func TestWriteManifestEndsWithNewline(t *testing.T) {
 
 	assert.True(t, len(data) > 0, "manifest file should not be empty")
 	assert.Equal(t, byte('\n'), data[len(data)-1], "manifest file should end with a newline")
+}
+
+func TestLoadFlagsFromDataDecodesYAML(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+	}{
+		{
+			name: "manifest YAML with flags as object keys",
+			data: "flags:\n  example:\n    flagType: boolean\n    defaultValue: false\n",
+		},
+		{
+			name: "source flags YAML as a list",
+			data: "flags:\n  - key: example\n    type: boolean\n    defaultValue: false\n",
+		},
+		{
+			name: "source flags JSON still loads",
+			data: `{"flags": [{"key": "example", "type": "boolean", "defaultValue": false}]}`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			flags, err := loadFlagsFromData([]byte(tt.data))
+			require.NoError(t, err)
+			require.Len(t, flags.Flags, 1)
+			assert.Equal(t, "example", flags.Flags[0].Key)
+			assert.Equal(t, flagset.BoolType, flags.Flags[0].Type)
+			assert.Equal(t, false, flags.Flags[0].DefaultValue)
+		})
+	}
 }
