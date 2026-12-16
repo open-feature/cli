@@ -203,13 +203,20 @@ func loadFlagsFromData(data []byte) (*flagset.Flagset, error) {
 	// document and run it through the same loaders instead of defining a second schema.
 	jsonData, err := yamlToJSON(data)
 	if err != nil {
-		return nil, jsonErr
-	}
-	if flags, err := loadFlagsFromJSON(jsonData); err == nil {
-		return flags, nil
+		// Not YAML either: keep the format error the caller already understands, with
+		// the YAML decoder's own complaint appended.
+		return nil, fmt.Errorf("%w (YAML decode failed: %v)", jsonErr, err)
 	}
 
-	return nil, jsonErr
+	flags, err = loadFlagsFromJSON(jsonData)
+	if err != nil {
+		// The document decoded as YAML but does not describe flags. Its error names the
+		// actual problem, such as an unsupported flag type, so prefer it over the shape
+		// message.
+		return nil, err
+	}
+
+	return flags, nil
 }
 
 // loadFlagsFromJSON tries the standard manifest format (flags as object keys) first,
@@ -233,6 +240,11 @@ func yamlToJSON(data []byte) ([]byte, error) {
 	var value any
 	if err := yaml.Unmarshal(data, &value); err != nil {
 		return nil, err
+	}
+	if value == nil {
+		// An empty document, or one holding only comments, decodes to nothing. Loading
+		// it as an empty flag set would let a pull replace a manifest with no flags.
+		return nil, errors.New("document is empty")
 	}
 
 	return json.Marshal(value)
