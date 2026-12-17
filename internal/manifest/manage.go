@@ -15,6 +15,7 @@ import (
 	"github.com/open-feature/cli/internal/flagset"
 	"github.com/open-feature/cli/internal/logger"
 	"github.com/spf13/afero"
+	"go.yaml.in/yaml/v3"
 )
 
 const flagManifestSchemaURL = "https://raw.githubusercontent.com/open-feature/cli/refs/heads/main/schema/v0/flag-manifest.json"
@@ -191,21 +192,72 @@ func writeManifest(path string, manifest *initManifest) error {
 	return nil
 }
 
-// loadFlagsFromData attempts to load flags from JSON data using multiple formats
+// loadFlagsFromData attempts to load flags from JSON or YAML data using multiple formats.
 func loadFlagsFromData(data []byte) (*flagset.Flagset, error) {
-	// Try the standard manifest format first (with flags as object keys)
+	flags, jsonErr := loadFlagsFromJSON(data)
+	if jsonErr == nil {
+		return flags, nil
+	}
+
+	// A file source can be YAML: URLLooksLikeAFile accepts .yaml and .yml, so decode the
+	// document and run it through the same loaders instead of defining a second schema.
+	jsonData, err := yamlToJSON(data)
+	if err != nil {
+		// Not YAML either: keep the format error the caller already understands, with
+		// the YAML decoder's own complaint appended.
+		return nil, fmt.Errorf("%w (YAML decode failed: %v)", jsonErr, err)
+	}
+
+	flags, err = loadFlagsFromJSON(jsonData)
+	if err != nil {
+		// The document decoded as YAML but does not describe flags. Its error names the
+		// actual problem, such as an unsupported flag type, so prefer it over the shape
+		// message.
+		return nil, err
+	}
+
+	return flags, nil
+}
+
+// loadFlagsFromJSON tries the standard manifest format (flags as object keys) first,
+// then the source flags format (array-based).
+func loadFlagsFromJSON(data []byte) (*flagset.Flagset, error) {
 	var flags flagset.Flagset
 	if err := json.Unmarshal(data, &flags); err == nil {
 		return &flags, nil
 	}
 
-	// Fallback to source flags format (array-based)
 	loadedFlags, err := flagset.LoadFromSourceFlags(data)
 	if err != nil {
 		return nil, err
 	}
 
 	return &flagset.Flagset{Flags: *loadedFlags}, nil
+}
+
+// yamlToJSON re-encodes a YAML document as JSON so the JSON loaders can read it.
+func yamlToJSON(data []byte) ([]byte, error) {
+	var value any
+	if err := yaml.Unmarshal(data, &value); err != nil {
+		return nil, err
+	}
+	// Only the two shapes the loaders understand count as a flag source. Anything else,
+	// an empty document or a mapping with no flags field such as an error payload, would
+	// otherwise load as an empty flag set and let a pull replace a manifest with no flags.
+	switch typed := value.(type) {
+	case nil:
+		return nil, errors.New("document is empty")
+	case map[string]any:
+		if _, ok := typed["flags"]; !ok {
+			return nil, errors.New("document has no flags field")
+		}
+	case []any:
+		// A bare list of flags, the array form the loaders already accept.
+	default:
+		return nil, fmt.Errorf("document is a %T, not a flag source", value)
+	}
+
+	return json.Marshal(value)
 }
 
 // SaveToRemote saves flags to a remote URL using HTTP/HTTPS
