@@ -41,6 +41,7 @@ generated/
 # generated files from running the CLI
 flags.json
 generated/
+generated_edge/
 
 openfeature
 

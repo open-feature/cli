@@ -1,0 +1,15 @@
+{
+  "$schema": "../../schema/v0/flag-manifest.json",
+  "flags": {
+    "trailingBackslashFlag": {
+      "flagType": "boolean",
+      "defaultValue": false,
+      "description": "Description ending with backslash\\\nFollowed by spaces\\  \nFollowed by tab\\\t\nAnd normal line"
+    },
+    "minInt64Flag": {
+      "flagType": "integer",
+      "defaultValue": -9223372036854775808,
+      "description": "Minimum 64-bit signed integer default value"
+    }
+  }
+}
