@@ -54,14 +54,14 @@ To install a pinned version for a single project, run this from the project root
 
 <!-- x-release-please-start-version -->
 ```bash
-mise use "github:open-feature/cli@0.4.1"
+mise use "github:open-feature/cli@0.4.2"
 ```
 
 This adds the CLI to the project's `mise.toml`, so everyone working on the project uses the same version:
 
 ```toml
 [tools]
-"github:open-feature/cli" = "0.4.1"
+"github:open-feature/cli" = "0.4.2"
 ```
 <!-- x-release-please-end -->
 
