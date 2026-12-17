@@ -17,7 +17,7 @@ public final class OpenFeature {
         private FlagKeys() {} // prevent instantiation
 {{ range .Flagset.Flags }}
         /** Flag key for {{ if .Description }}{{ .Description }}{{ else }}this flag{{ end }} */
-        public static final String {{ .Key | ToScreamingSnake }} = {{ .Key | Quote }};
+        public static final String {{ .Key | ToScreamingSnake | SafeJavaIdent }} = {{ .Key | Quote }};
 {{- end }}
     }
 
@@ -31,7 +31,7 @@ public final class OpenFeature {
          * - Default value: {{ if eq (.Type | OpenFeatureType) "Object" }}{{ .DefaultValue | ToMapLiteral }}{{ else }}{{ .DefaultValue }}{{ end }}
          * Returns the flag value
          */
-        {{ .Type | OpenFeatureType }} {{ .Key | ToCamel }}(EvaluationContext ctx);
+        {{ .Type | OpenFeatureType }} {{ .Key | ToCamel | SafeJavaIdent }}(EvaluationContext ctx);
 
         /**
          * {{ if .Description }}{{ .Description }}{{ else }}Feature flag{{ end }}
@@ -41,7 +41,7 @@ public final class OpenFeature {
          * - Default value: {{ if eq (.Type | OpenFeatureType) "Object" }}{{ .DefaultValue | ToMapLiteral }}{{ else }}{{ .DefaultValue }}{{ end }}
          * Returns the evaluation details containing the flag value and metadata
          */
-        FlagEvaluationDetails<{{ .Type | OpenFeatureType }}> {{ .Key | ToCamel }}Details(EvaluationContext ctx);
+        FlagEvaluationDetails<{{ .Type | OpenFeatureType }}> {{ printf "%sDetails" (.Key | ToCamel) | SafeJavaIdent }}(EvaluationContext ctx);
 
 {{- end }}
     }
@@ -55,12 +55,12 @@ public final class OpenFeature {
 
         {{ range .Flagset.Flags }}
         @Override
-        public {{ .Type | OpenFeatureType }} {{ .Key | ToCamel }}(EvaluationContext ctx) {
+        public {{ .Type | OpenFeatureType }} {{ .Key | ToCamel | SafeJavaIdent }}(EvaluationContext ctx) {
             return client.get{{ .Type | OpenFeatureType | ToPascal }}Value("{{ .Key }}", {{ if eq (.Type | OpenFeatureType) "Object" }}{{ .DefaultValue | ToMapLiteral }}{{ else }}{{ . | FormatDefaultValue }}{{ end }}, ctx);
         }
 
         @Override
-        public FlagEvaluationDetails<{{ .Type | OpenFeatureType }}> {{ .Key | ToCamel }}Details(EvaluationContext ctx) {
+        public FlagEvaluationDetails<{{ .Type | OpenFeatureType }}> {{ printf "%sDetails" (.Key | ToCamel) | SafeJavaIdent }}(EvaluationContext ctx) {
             return client.get{{ .Type | OpenFeatureType | ToPascal }}Details("{{ .Key }}", {{ if eq (.Type | OpenFeatureType) "Object" }}{{ .DefaultValue | ToMapLiteral }}{{ else }}{{ . | FormatDefaultValue }}{{ end }}, ctx);
         }
 

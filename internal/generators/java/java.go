@@ -129,11 +129,105 @@ func formatNestedValue(value any) string {
 	}
 }
 
+// javaReservedIdents contains Java reserved keywords (JLS §3.9, including `_`),
+// boolean/null literals, `yield` (disallowed as an unqualified method call
+// inside switch expressions), and java.lang.Object method names.
+var javaReservedIdents = map[string]struct{}{
+	// Java keywords (JLS §3.9)
+	"_":            {},
+	"abstract":     {},
+	"assert":       {},
+	"boolean":      {},
+	"break":        {},
+	"byte":         {},
+	"case":         {},
+	"catch":        {},
+	"char":         {},
+	"class":        {},
+	"const":        {},
+	"continue":     {},
+	"default":      {},
+	"do":           {},
+	"double":       {},
+	"else":         {},
+	"enum":         {},
+	"extends":      {},
+	"final":        {},
+	"finally":      {},
+	"float":        {},
+	"for":          {},
+	"goto":         {},
+	"if":           {},
+	"implements":   {},
+	"import":       {},
+	"instanceof":   {},
+	"int":          {},
+	"interface":    {},
+	"long":         {},
+	"native":       {},
+	"new":          {},
+	"package":      {},
+	"private":      {},
+	"protected":    {},
+	"public":       {},
+	"return":       {},
+	"short":        {},
+	"static":       {},
+	"strictfp":     {},
+	"super":        {},
+	"switch":       {},
+	"synchronized": {},
+	"this":         {},
+	"throw":        {},
+	"throws":       {},
+	"transient":    {},
+	"try":          {},
+	"void":         {},
+	"volatile":     {},
+	"while":        {},
+
+	// Java literals
+	"false": {},
+	"null":  {},
+	"true":  {},
+
+	// Contextual keyword disallowed as an unqualified method call in switch expressions
+	"yield": {},
+
+	// java.lang.Object methods
+	"clone":     {},
+	"equals":    {},
+	"finalize":  {},
+	"getClass":  {},
+	"hashCode":  {},
+	"notify":    {},
+	"notifyAll": {},
+	"toString":  {},
+	"wait":      {},
+}
+
+// safeJavaIdent escapes identifiers that are invalid or reserved in Java.
+// Leading ASCII digits are prefixed with `_`, and reserved keywords, literals,
+// `yield`, and java.lang.Object method names are suffixed with `_`.
+func safeJavaIdent(ident string) string {
+	if ident == "" {
+		return ""
+	}
+	if ident[0] >= '0' && ident[0] <= '9' {
+		return "_" + ident
+	}
+	if _, reserved := javaReservedIdents[ident]; reserved {
+		return ident + "_"
+	}
+	return ident
+}
+
 func (g *JavaGenerator) Generate(params *generators.Params[Params]) error {
 	funcs := template.FuncMap{
 		"OpenFeatureType":    openFeatureType,
 		"FormatDefaultValue": formatDefaultValueForJava,
 		"ToMapLiteral":       toMapLiteral,
+		"SafeJavaIdent":      safeJavaIdent,
 	}
 
 	newParams := &generators.Params[any]{

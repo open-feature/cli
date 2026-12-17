@@ -137,6 +137,7 @@ These functions are available in all templates:
 | `OpenFeatureType` | Convert flag type to Java type (`Boolean`, `String`, `Integer`, `Double`, `Object`) |
 | `FormatDefaultValue` | Format default value for Java |
 | `ToMapLiteral` | Convert object value to Java Map literal |
+| `SafeJavaIdent` | Escape Java reserved keywords, literals, `yield`, `java.lang.Object` methods, and leading ASCII digits |
 
 ## Example: Simple Go Template
 
