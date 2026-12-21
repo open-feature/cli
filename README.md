@@ -86,7 +86,7 @@ docker run -it -v $(pwd):/local -w /local ghcr.io/open-feature/cli:latest
 
 ### via Go
 
-If you have `Go >= 1.25` installed, you can install the CLI using the following command:
+If you have Go installed, you can install the CLI using the following command:
 
 ```bash
 go install github.com/open-feature/cli/cmd/openfeature@latest
@@ -229,10 +229,10 @@ Generate strongly typed flag accessors for your project.
 openfeature generate
 
 # Generate for a specific language
-openfeature generate typescript
+openfeature generate nodejs
 
 # With custom output directory
-openfeature generate typescript --output ./src/flags
+openfeature generate nodejs --output ./src/flags
 ```
 
 **Supported Languages:**
@@ -259,18 +259,18 @@ Fetch feature flag configurations from a remote source.
 
 ```bash
 # Pull flags from a remote API
-openfeature pull --flag-source-url https://api.example.com
+openfeature pull --provider-url https://api.example.com
 
 # With authentication
-openfeature pull --flag-source-url https://api.example.com --auth-token secret-token
+openfeature pull --provider-url https://api.example.com --auth-token secret-token
 
 # Pull from a JSON file URL
-openfeature pull --flag-source-url https://example.com/flags.json
+openfeature pull --provider-url https://example.com/flags.json
 ```
 
 The pull command supports:
 - HTTP/HTTPS endpoints implementing the OpenFeature Manifest Management API
-- Direct JSON/YAML file URLs
+- Direct JSON file URLs
 - Authentication via bearer tokens
 
 See [here](./docs/commands/openfeature_pull.md) for all available options.
@@ -281,10 +281,10 @@ Push local flag configurations to a remote flag management service.
 
 ```bash
 # Push flags to a remote API
-openfeature push --flag-source-url https://api.example.com --auth-token secret-token
+openfeature push --provider-url https://api.example.com --auth-token secret-token
 
 # Dry run to preview changes
-openfeature push --flag-source-url https://api.example.com --dry-run
+openfeature push --provider-url https://api.example.com --dry-run
 ```
 
 The push command intelligently:
@@ -309,18 +309,18 @@ See [here](./docs/commands/openfeature_version.md) for all available options.
 
 The flag manifest is a JSON file that defines your feature flags and their properties.
 It serves as the source of truth for your feature flags and is used by the CLI to generate strongly typed accessors.
-The manifest file should be named `flags.json` and placed in the root of your project.
+By default, the CLI reads `flags.json` from the directory it runs in. Use `--manifest` or the `manifest` config key to change the path.
 
 ### Flag Manifest Structure
 
 The flag manifest file should follow the [JSON schema](https://raw.githubusercontent.com/open-feature/cli/refs/heads/main/schema/v0/flag-manifest.json) with the following properties:
 
-- `$schema` - The URL of the JSON schema for validation
+- `$schema` - The URL of the JSON schema for validation (optional)
 - `flags` - An object containing the feature flags
   - `flagKey` - A unique key for the flag
-    - `description` - A description of what the flag does
-    - `type` - The type of the flag (`boolean`, `string`, `number`, `object`)
-    - `defaultValue` - The default value of the flag
+    - `flagType` - The type of the flag (`boolean`, `string`, `integer`, `float`, `object`) (required)
+    - `defaultValue` - The default value of the flag (required)
+    - `description` - A description of what the flag does (optional)
 
 ### Example Flag Manifest
 
@@ -329,9 +329,9 @@ The flag manifest file should follow the [JSON schema](https://raw.githubusercon
   "$schema": "https://raw.githubusercontent.com/open-feature/cli/refs/heads/main/schema/v0/flag-manifest.json",
   "flags": {
     "uniqueFlagKey": {
-      "description": "Description of what this flag does",
-      "type": "boolean|string|number|object",
-      "defaultValue": "default-value",
+      "flagType": "boolean",
+      "defaultValue": false,
+      "description": "Description of what this flag does"
     }
   }
 }
@@ -382,7 +382,7 @@ generate:
     output: "src/flags/react" # Overrides the default React output directory
   # For Go:
   go:
-    package: "github.com/myorg/myrepo/flags" # Overrides the default Go package name
+    package-name: "flags" # Overrides the default Go package name
     output: "src/flags/go" # Overrides the default Go output directory
 ```
 
@@ -399,6 +399,11 @@ flowchart LR
   default --> config
   config --> args
 ```
+
+## Agent Skill
+
+The [`openfeature-cli` skill](https://github.com/open-feature/skills/tree/main/skills/openfeature-cli) helps AI coding agents use the CLI: writing the flag manifest, generating and calling typed accessors, configuration, and CI checks.
+It is part of the [OpenFeature Agent Skills](https://github.com/open-feature/skills); see that repository for installation instructions.
 
 <!-- x-hide-in-docs-start -->
 ## Get Involved
