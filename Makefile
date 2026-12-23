@@ -85,10 +85,12 @@ generate-schema:
 	@go run ./schema/generate-schema.go
 	@echo "Schema generated successfully!"
 
+# oapi-codegen is pinned because its output changes between releases and CI checks it
+# against the committed client. Upgrade it together with github.com/oapi-codegen/runtime.
 .PHONY: generate-api
 generate-api:
 	@echo "Generating API clients from OpenAPI specs..."
-	@go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest \
+	@go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2 \
 		--config api/v0/sync-codegen.yaml \
 		api/v0/sync.yaml > internal/api/client/sync_client.gen.go
 	@echo "API clients generated successfully!"
