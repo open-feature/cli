@@ -20,7 +20,7 @@ help:
 	@echo "  ci                       - Run all CI checks locally (fmt, lint, test, verify-generate)"
 
 # Tool versions
-GOLANGCI_LINT_VERSION := v2.14.0
+GOLANGCI_LINT_VERSION := v2.16.0
 
 # Build variables
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
@@ -53,27 +53,27 @@ test:
 .PHONY: test-integration-csharp
 test-integration-csharp:
 	@echo "Running C# integration test with Dagger..."
-	@go run ./test/integration/cmd/csharp/run.go
+	@dagger api with-session go run ./test/integration/cmd/csharp/run.go
 
 .PHONY: test-integration-go
 test-integration-go:
 	@echo "Running Go integration test with Dagger..."
-	@go run ./test/integration/cmd/go/run.go
+	@dagger api with-session go run ./test/integration/cmd/go/run.go
 
 .PHONY: test-integration-nodejs
 test-integration-nodejs:
 	@echo "Running NodeJS integration test with Dagger..."
-	@go run ./test/integration/cmd/nodejs/run.go
+	@dagger api with-session go run ./test/integration/cmd/nodejs/run.go
 
 .PHONY: test-integration-angular
 test-integration-angular:
 	@echo "Running Angular integration test with Dagger..."
-	@go run ./test/integration/cmd/angular/run.go
+	@dagger api with-session go run ./test/integration/cmd/angular/run.go
 
 .PHONY: test-integration
 test-integration:
 	@echo "Running all integration tests with Dagger..."
-	@go run ./test/integration/cmd/run.go
+	@dagger api with-session go run ./test/integration/cmd/run.go
 
 generate-docs:
 	@echo "Generating documentation..."

@@ -146,9 +146,7 @@ func URLLooksLikeAFile(url string) bool {
 func createInitManifest(flags map[string]any) *initManifest {
 	return &initManifest{
 		Schema: flagManifestSchemaURL,
-		Manifest: Manifest{
-			Flags: flags,
-		},
+		Flags:  flags,
 	}
 }
 

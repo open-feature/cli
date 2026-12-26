@@ -33,7 +33,7 @@ import (
  "os"
  "path/filepath"
 
- "dagger.io/dagger"
+ "dagger.io/dagger/core"
  "github.com/open-feature/cli/test/integration"
 )
 
@@ -53,8 +53,8 @@ func New(projectDir, testDir string) *Test {
 
 // Run executes the Python integration test
 // The CLI is pre-built and provided by the framework.
-func (t *Test) Run(ctx context.Context, client *dagger.Client, cli *dagger.Container) (*dagger.Container, error) {
- testFiles := client.Host().Directory(t.TestDir, dagger.HostDirectoryOpts{
+func (t *Test) Run(ctx context.Context, q *core.Query, cli *core.Container) (*core.Container, error) {
+ testFiles := q.Host().Directory(t.TestDir, core.HostDirectoryOpts{
   Include: []string{"test_openfeature.py", "requirements.txt"},
  })
 
@@ -70,7 +70,7 @@ func (t *Test) Run(ctx context.Context, client *dagger.Client, cli *dagger.Conta
  generatedFiles := generated.Directory("/tmp/generated")
 
  // Test Python with the generated files
- pythonContainer := client.Container().
+ pythonContainer := q.Container().
   From("python:3.11-slim").
   WithDirectory("/app/openfeature", generatedFiles).
   WithDirectory("/app/test", testFiles).
@@ -179,7 +179,7 @@ Update the Makefile with a new target:
 .PHONY: test-python-dagger
 test-python-dagger:
  @echo "Running Python integration test with Dagger..."
- @go run ./test/integration/cmd/python/run.go
+ @dagger api with-session go run ./test/integration/cmd/python/run.go
 ```
 
 ## Step 5: Update the documentation

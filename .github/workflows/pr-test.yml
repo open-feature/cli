@@ -90,11 +90,11 @@ jobs:
           go-version-file: 'go.mod'
 
       - name: Run all integration tests with Dagger
-        uses: dagger/dagger-for-github@b81317a976cb7f7125469707321849737cd1b3bc # v7.0.6
+        uses: dagger/dagger-for-github@27b130bf0f79a7f6fbbbe0fbca6760dc9bb40a77 # v8.4.1
         with:
           workdir: .
-          verb: run
-          args: go run ./test/integration/cmd/run.go
+          verb: api
+          args: with-session go run ./test/integration/cmd/run.go
           version: 'latest'
 
   pr-lint:

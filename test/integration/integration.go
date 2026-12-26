@@ -6,12 +6,13 @@ import (
 	"os"
 
 	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 )
 
 // GoBaseImage is the Go container image used to build the CLI inside
 // integration test pipelines. Centralized here so the version is bumped
 // in a single place when go.mod's required Go version changes.
-const GoBaseImage = "golang:1.26-alpine"
+const GoBaseImage = "golang:1.27-alpine"
 
 // GoGenerateMinCompatImage is the minimum Go version the generated Go client
 // code must compile against. Used to verify forward compatibility of the
@@ -20,8 +21,8 @@ const GoGenerateMinCompatImage = "golang:1.25-alpine"
 
 // Test defines the interface for all integration tests
 type Test interface {
-	// Run executes the integration test with the given Dagger client and pre-built CLI container
-	Run(ctx context.Context, client *dagger.Client, cli *dagger.Container) (*dagger.Container, error)
+	// Run executes the integration test with the given Dagger query and pre-built CLI container
+	Run(ctx context.Context, q *core.Query, cli *core.Container) (*core.Container, error)
 	// Name returns the name of the integration test
 	Name() string
 	// ProjectDir returns the absolute path to the project root
@@ -30,8 +31,8 @@ type Test interface {
 
 // buildOpenFeatureCLI compiles the OpenFeature CLI binary inside a Dagger container.
 // The returned container has the binary at /src/cli and the project source mounted at /src.
-func buildOpenFeatureCLI(client *dagger.Client, source *dagger.Directory) *dagger.Container {
-	return client.Container().
+func buildOpenFeatureCLI(q *core.Query, source *core.Directory) *core.Container {
+	return q.Container().
 		From(GoBaseImage).
 		WithDirectory("/src", source).
 		WithWorkdir("/src").
@@ -48,14 +49,16 @@ func RunTest(ctx context.Context, test Test) error {
 	}
 	defer client.Close()
 
+	q := core.NewQuery(client)
+
 	fmt.Printf("=== Running %s integration test ===\n", test.Name())
 
 	// Build the CLI once (shared across all tests)
-	source := client.Host().Directory(test.ProjectDir())
-	cli := buildOpenFeatureCLI(client, source)
+	source := q.Host().Directory(test.ProjectDir())
+	cli := buildOpenFeatureCLI(q, source)
 
 	// Run the integration test with the pre-built CLI
-	container, err := test.Run(ctx, client, cli)
+	container, err := test.Run(ctx, q, cli)
 	if err != nil {
 		return fmt.Errorf("failed to run %s integration test: %w", test.Name(), err)
 	}
