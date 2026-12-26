@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 	"github.com/open-feature/cli/test/integration"
 )
 
@@ -27,9 +27,9 @@ func New(projectDir, testDir string) *Test {
 }
 
 // Run executes the C# integration test using Dagger
-func (t *Test) Run(ctx context.Context, client *dagger.Client, cli *dagger.Container) (*dagger.Container, error) {
+func (t *Test) Run(ctx context.Context, q *core.Query, cli *core.Container) (*core.Container, error) {
 	// Test source files
-	testFiles := client.Host().Directory(t.TestDir, dagger.HostDirectoryOpts{
+	testFiles := q.Host().Directory(t.TestDir, core.HostDirectoryOpts{
 		Include: []string{"CompileTest.csproj", "Program.cs"},
 	})
 
@@ -45,7 +45,7 @@ func (t *Test) Run(ctx context.Context, client *dagger.Client, cli *dagger.Conta
 	generatedFiles := generated.Directory("/tmp/generated")
 
 	// Test C# compilation with the generated files
-	dotnetContainer := client.Container().
+	dotnetContainer := q.Container().
 		From("mcr.microsoft.com/dotnet/sdk:8.0").
 		WithDirectory("/app/generated", generatedFiles).
 		WithDirectory("/app", testFiles).

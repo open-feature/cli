@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 	"github.com/open-feature/cli/test/integration"
 )
 
@@ -22,8 +22,8 @@ func New(projectDir, testDir string) *Test {
 	}
 }
 
-func (t *Test) Run(ctx context.Context, client *dagger.Client, cli *dagger.Container) (*dagger.Container, error) {
-	testFiles := client.Host().Directory(t.TestDir, dagger.HostDirectoryOpts{
+func (t *Test) Run(ctx context.Context, q *core.Query, cli *core.Container) (*core.Container, error) {
+	testFiles := q.Host().Directory(t.TestDir, core.HostDirectoryOpts{
 		Include: []string{"package.json", "test.ts"},
 	})
 
@@ -35,7 +35,7 @@ func (t *Test) Run(ctx context.Context, client *dagger.Client, cli *dagger.Conta
 
 	generatedFiles := generated.Directory("/tmp/generated")
 
-	nodeContainer := client.Container().
+	nodeContainer := q.Container().
 		From("node:22-alpine").
 		WithExec([]string{"npm", "install", "-g", "typescript"}).
 		WithDirectory("/app/generated", generatedFiles).

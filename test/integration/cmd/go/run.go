@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 	"github.com/open-feature/cli/test/integration"
 )
 
@@ -27,9 +27,9 @@ func New(projectDir, testDir string) *Test {
 }
 
 // Run executes the Go integration test using Dagger
-func (t *Test) Run(ctx context.Context, client *dagger.Client, cli *dagger.Container) (*dagger.Container, error) {
+func (t *Test) Run(ctx context.Context, q *core.Query, cli *core.Container) (*core.Container, error) {
 	// Test source files
-	testFiles := client.Host().Directory(t.TestDir, dagger.HostDirectoryOpts{
+	testFiles := q.Host().Directory(t.TestDir, core.HostDirectoryOpts{
 		Include: []string{"test.go", "go.mod"},
 	})
 
@@ -45,7 +45,7 @@ func (t *Test) Run(ctx context.Context, client *dagger.Client, cli *dagger.Conta
 	generatedFiles := generated.Directory("/tmp/generated")
 
 	// Test Go compilation with the generated files
-	goContainer := client.Container().
+	goContainer := q.Container().
 		From(integration.GoGenerateMinCompatImage).
 		WithWorkdir("/app").
 		WithDirectory("/app", testFiles).
