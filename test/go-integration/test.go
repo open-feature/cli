@@ -72,6 +72,10 @@ func run() error {
 	// Use the generated code for all flag evaluations
 	enableFeatureA := generated.EnableFeatureA.Value(ctx, evalCtx)
 	fmt.Printf("enableFeatureA: %v\n", enableFeatureA)
+	_, err = generated.EnableFeatureA.ValueWithError(ctx, evalCtx)
+	if err != nil {
+		return fmt.Errorf("Error evaluating boolean flag value: %w", err)
+	}
 	_, err = generated.EnableFeatureA.ValueWithDetails(ctx, evalCtx)
 	if err != nil {
 		return fmt.Errorf("Error evaluating boolean flag: %w", err)
@@ -79,6 +83,10 @@ func run() error {
 
 	discount := generated.DiscountPercentage.Value(ctx, evalCtx)
 	fmt.Printf("Discount Percentage: %.2f\n", discount)
+	_, err = generated.DiscountPercentage.ValueWithError(ctx, evalCtx)
+	if err != nil {
+		return fmt.Errorf("Failed to get discount value: %w", err)
+	}
 	_, err = generated.DiscountPercentage.ValueWithDetails(ctx, evalCtx)
 	if err != nil {
 		return fmt.Errorf("Failed to get discount: %w", err)
@@ -86,6 +94,10 @@ func run() error {
 
 	greetingMessage := generated.GreetingMessage.Value(ctx, evalCtx)
 	fmt.Printf("greetingMessage: %v\n", greetingMessage)
+	_, err = generated.GreetingMessage.ValueWithError(ctx, evalCtx)
+	if err != nil {
+		return fmt.Errorf("Error evaluating string flag value: %w", err)
+	}
 	_, err = generated.GreetingMessage.ValueWithDetails(ctx, evalCtx)
 	if err != nil {
 		return fmt.Errorf("Error evaluating string flag: %w", err)
@@ -93,12 +105,20 @@ func run() error {
 
 	usernameMaxLength := generated.UsernameMaxLength.Value(ctx, evalCtx)
 	fmt.Printf("usernameMaxLength: %v\n", usernameMaxLength)
+	_, err = generated.UsernameMaxLength.ValueWithError(ctx, evalCtx)
+	if err != nil {
+		return fmt.Errorf("Error evaluating int flag value: %w", err)
+	}
 	_, err = generated.UsernameMaxLength.ValueWithDetails(ctx, evalCtx)
 	if err != nil {
 		return fmt.Errorf("Error evaluating int flag: %v\n", err)
 	}
 
 	themeCustomization := generated.ThemeCustomization.Value(ctx, evalCtx)
+	_, err = generated.ThemeCustomization.ValueWithError(ctx, evalCtx)
+	if err != nil {
+		return fmt.Errorf("Error evaluating object flag value: %w", err)
+	}
 	_, err = generated.ThemeCustomization.ValueWithDetails(ctx, evalCtx)
 	if err != nil {
 		return fmt.Errorf("Error evaluating int flag: %v\n", err)
