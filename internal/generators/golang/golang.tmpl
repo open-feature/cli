@@ -19,8 +19,9 @@ func (s stringer) String() string {
 }
 
 type (
-	evaluationValue[T any]   func(context.Context, openfeature.EvaluationContext) T
-	evaluationDetails[T any] func(context.Context, openfeature.EvaluationContext) (openfeature.GenericEvaluationDetails[T], error)
+	evaluationValue[T any]          func(context.Context, openfeature.EvaluationContext) T
+	evaluationValueWithError[T any] func(context.Context, openfeature.EvaluationContext) (T, error)
+	evaluationDetails[T any]        func(context.Context, openfeature.EvaluationContext) (openfeature.GenericEvaluationDetails[T], error)
 )
 
 var client = openfeature.NewDefaultClient()
@@ -35,6 +36,10 @@ var {{ .Key | ToPascal }} = struct {
 	// Value returns the value of the [{{ .Key | ToPascal }}] flag.
 	Value evaluationValue[{{- if eq (.Type | OpenFeatureType)  "Object"}}any{{- else}}{{ .Type | TypeString }}{{- end}}]
 
+	// ValueWithError returns the value of the [{{ .Key | ToPascal }}] flag
+	// and the evaluation error, if any.
+	ValueWithError evaluationValueWithError[{{- if eq (.Type | OpenFeatureType)  "Object"}}any{{- else}}{{ .Type | TypeString }}{{- end}}]
+
 	// ValueWithDetails returns the evaluation details of the [{{ .Key | ToPascal }}] flag
   // and the evaluation error, if any.
 	ValueWithDetails evaluationDetails[{{- if eq (.Type | OpenFeatureType)  "Object"}}any{{- else}}{{ .Type | TypeString }}{{- end}}]
@@ -42,6 +47,9 @@ var {{ .Key | ToPascal }} = struct {
 		Stringer: stringer({{ .Key | Quote }}),
 	 Value: func(ctx context.Context, evalCtx openfeature.EvaluationContext) {{- if eq (.Type | OpenFeatureType)  "Object"}}any{{- else}}{{ .Type | TypeString }}{{- end}} {
 	     return client.{{ .Type | OpenFeatureType }}(ctx, {{ .Key | Quote }}, {{ if eq (.Type | OpenFeatureType)  "Object" }}{{.DefaultValue | ToMapLiteral }}{{- else }}{{ .DefaultValue | QuoteString }}{{- end}}, evalCtx)
+	 },
+	 ValueWithError: func(ctx context.Context, evalCtx openfeature.EvaluationContext) ({{- if eq (.Type | OpenFeatureType)  "Object"}}any{{- else}}{{ .Type | TypeString }}{{- end}}, error) {
+	     return client.{{ .Type | OpenFeatureType }}Value(ctx, {{ .Key | Quote }}, {{ if eq (.Type | OpenFeatureType)  "Object" }}{{.DefaultValue | ToMapLiteral }}{{- else }}{{ .DefaultValue | QuoteString }}{{- end}}, evalCtx)
 	 },
 	 ValueWithDetails: func(ctx context.Context, evalCtx openfeature.EvaluationContext) (openfeature.GenericEvaluationDetails[{{- if eq (.Type | OpenFeatureType)  "Object"}}any{{- else}}{{ .Type | TypeString }}{{- end}}], error){
 	     return client.{{ .Type | OpenFeatureType }}ValueDetails(ctx, {{ .Key | Quote }}, {{ if eq (.Type | OpenFeatureType)  "Object" }}{{.DefaultValue | ToMapLiteral }}{{- else }}{{ .DefaultValue | QuoteString }}{{- end}}, evalCtx)

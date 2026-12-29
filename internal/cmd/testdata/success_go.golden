@@ -20,8 +20,9 @@ func (s stringer) String() string {
 }
 
 type (
-	evaluationValue[T any]   func(context.Context, openfeature.EvaluationContext) T
-	evaluationDetails[T any] func(context.Context, openfeature.EvaluationContext) (openfeature.GenericEvaluationDetails[T], error)
+	evaluationValue[T any]          func(context.Context, openfeature.EvaluationContext) T
+	evaluationValueWithError[T any] func(context.Context, openfeature.EvaluationContext) (T, error)
+	evaluationDetails[T any]        func(context.Context, openfeature.EvaluationContext) (openfeature.GenericEvaluationDetails[T], error)
 )
 
 var client = openfeature.NewDefaultClient()
@@ -35,6 +36,10 @@ var DiscountPercentage = struct {
 	// Value returns the value of the [DiscountPercentage] flag.
 	Value evaluationValue[float64]
 
+	// ValueWithError returns the value of the [DiscountPercentage] flag
+	// and the evaluation error, if any.
+	ValueWithError evaluationValueWithError[float64]
+
 	// ValueWithDetails returns the evaluation details of the [DiscountPercentage] flag
 	// and the evaluation error, if any.
 	ValueWithDetails evaluationDetails[float64]
@@ -42,6 +47,9 @@ var DiscountPercentage = struct {
 	Stringer: stringer("discountPercentage"),
 	Value: func(ctx context.Context, evalCtx openfeature.EvaluationContext) float64 {
 		return client.Float(ctx, "discountPercentage", 0.15, evalCtx)
+	},
+	ValueWithError: func(ctx context.Context, evalCtx openfeature.EvaluationContext) (float64, error) {
+		return client.FloatValue(ctx, "discountPercentage", 0.15, evalCtx)
 	},
 	ValueWithDetails: func(ctx context.Context, evalCtx openfeature.EvaluationContext) (openfeature.GenericEvaluationDetails[float64], error) {
 		return client.FloatValueDetails(ctx, "discountPercentage", 0.15, evalCtx)
@@ -57,6 +65,10 @@ var EnableFeatureA = struct {
 	// Value returns the value of the [EnableFeatureA] flag.
 	Value evaluationValue[bool]
 
+	// ValueWithError returns the value of the [EnableFeatureA] flag
+	// and the evaluation error, if any.
+	ValueWithError evaluationValueWithError[bool]
+
 	// ValueWithDetails returns the evaluation details of the [EnableFeatureA] flag
 	// and the evaluation error, if any.
 	ValueWithDetails evaluationDetails[bool]
@@ -64,6 +76,9 @@ var EnableFeatureA = struct {
 	Stringer: stringer("enableFeatureA"),
 	Value: func(ctx context.Context, evalCtx openfeature.EvaluationContext) bool {
 		return client.Boolean(ctx, "enableFeatureA", false, evalCtx)
+	},
+	ValueWithError: func(ctx context.Context, evalCtx openfeature.EvaluationContext) (bool, error) {
+		return client.BooleanValue(ctx, "enableFeatureA", false, evalCtx)
 	},
 	ValueWithDetails: func(ctx context.Context, evalCtx openfeature.EvaluationContext) (openfeature.GenericEvaluationDetails[bool], error) {
 		return client.BooleanValueDetails(ctx, "enableFeatureA", false, evalCtx)
@@ -79,6 +94,10 @@ var GreetingMessage = struct {
 	// Value returns the value of the [GreetingMessage] flag.
 	Value evaluationValue[string]
 
+	// ValueWithError returns the value of the [GreetingMessage] flag
+	// and the evaluation error, if any.
+	ValueWithError evaluationValueWithError[string]
+
 	// ValueWithDetails returns the evaluation details of the [GreetingMessage] flag
 	// and the evaluation error, if any.
 	ValueWithDetails evaluationDetails[string]
@@ -86,6 +105,9 @@ var GreetingMessage = struct {
 	Stringer: stringer("greetingMessage"),
 	Value: func(ctx context.Context, evalCtx openfeature.EvaluationContext) string {
 		return client.String(ctx, "greetingMessage", "Hello there!", evalCtx)
+	},
+	ValueWithError: func(ctx context.Context, evalCtx openfeature.EvaluationContext) (string, error) {
+		return client.StringValue(ctx, "greetingMessage", "Hello there!", evalCtx)
 	},
 	ValueWithDetails: func(ctx context.Context, evalCtx openfeature.EvaluationContext) (openfeature.GenericEvaluationDetails[string], error) {
 		return client.StringValueDetails(ctx, "greetingMessage", "Hello there!", evalCtx)
@@ -101,6 +123,10 @@ var ThemeCustomization = struct {
 	// Value returns the value of the [ThemeCustomization] flag.
 	Value evaluationValue[any]
 
+	// ValueWithError returns the value of the [ThemeCustomization] flag
+	// and the evaluation error, if any.
+	ValueWithError evaluationValueWithError[any]
+
 	// ValueWithDetails returns the evaluation details of the [ThemeCustomization] flag
 	// and the evaluation error, if any.
 	ValueWithDetails evaluationDetails[any]
@@ -108,6 +134,9 @@ var ThemeCustomization = struct {
 	Stringer: stringer("themeCustomization"),
 	Value: func(ctx context.Context, evalCtx openfeature.EvaluationContext) any {
 		return client.Object(ctx, "themeCustomization", map[string]any{"primaryColor": "#007bff", "secondaryColor": "#6c757d"}, evalCtx)
+	},
+	ValueWithError: func(ctx context.Context, evalCtx openfeature.EvaluationContext) (any, error) {
+		return client.ObjectValue(ctx, "themeCustomization", map[string]any{"primaryColor": "#007bff", "secondaryColor": "#6c757d"}, evalCtx)
 	},
 	ValueWithDetails: func(ctx context.Context, evalCtx openfeature.EvaluationContext) (openfeature.GenericEvaluationDetails[any], error) {
 		return client.ObjectValueDetails(ctx, "themeCustomization", map[string]any{"primaryColor": "#007bff", "secondaryColor": "#6c757d"}, evalCtx)
@@ -123,6 +152,10 @@ var UsernameMaxLength = struct {
 	// Value returns the value of the [UsernameMaxLength] flag.
 	Value evaluationValue[int64]
 
+	// ValueWithError returns the value of the [UsernameMaxLength] flag
+	// and the evaluation error, if any.
+	ValueWithError evaluationValueWithError[int64]
+
 	// ValueWithDetails returns the evaluation details of the [UsernameMaxLength] flag
 	// and the evaluation error, if any.
 	ValueWithDetails evaluationDetails[int64]
@@ -130,6 +163,9 @@ var UsernameMaxLength = struct {
 	Stringer: stringer("usernameMaxLength"),
 	Value: func(ctx context.Context, evalCtx openfeature.EvaluationContext) int64 {
 		return client.Int(ctx, "usernameMaxLength", 50, evalCtx)
+	},
+	ValueWithError: func(ctx context.Context, evalCtx openfeature.EvaluationContext) (int64, error) {
+		return client.IntValue(ctx, "usernameMaxLength", 50, evalCtx)
 	},
 	ValueWithDetails: func(ctx context.Context, evalCtx openfeature.EvaluationContext) (openfeature.GenericEvaluationDetails[int64], error) {
 		return client.IntValueDetails(ctx, "usernameMaxLength", 50, evalCtx)
