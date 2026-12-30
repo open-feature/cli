@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/open-feature/cli/internal/config"
@@ -97,5 +98,28 @@ func TestInitCmdConfigFlagAndDiscovery(t *testing.T) {
 		newDefaultExists, err := afero.Exists(fs, "openfeature.yaml")
 		require.NoError(t, err)
 		assert.False(t, newDefaultExists)
+	})
+
+	t.Run("init --override preserves existing config when no provider URL flag is passed", func(t *testing.T) {
+		isolateConfigEnv(t)
+		tmpDir := t.TempDir()
+		t.Chdir(tmpDir)
+
+		original := "provider: https://existing.example.com/flags\nauthToken: keep-me\ngenerate:\n  output: custom-out\n"
+		writeTestFile(t, filepath.Join(tmpDir, ".openfeature.yaml"), original)
+
+		fs := afero.NewMemMapFs()
+		filesystem.SetFileSystem(fs)
+		t.Cleanup(func() { filesystem.SetFileSystem(afero.NewOsFs()) })
+		require.NoError(t, afero.WriteFile(fs, ".openfeature.yaml", []byte(original), 0o644))
+
+		cmd := GetInitCmd()
+		config.AddRootFlags(cmd)
+		cmd.SetArgs([]string{"--override"})
+		require.NoError(t, cmd.Execute())
+
+		after, err := afero.ReadFile(fs, ".openfeature.yaml")
+		require.NoError(t, err)
+		assert.Equal(t, original, string(after))
 	})
 }

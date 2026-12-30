@@ -29,6 +29,7 @@ func GetInitCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			manifestPath := config.GetManifestPath(cmd)
 			override := config.GetOverride(cmd)
+			explicitProviderURL := cmd.Flags().Changed(config.ProviderURLFlagName) || cmd.Flags().Changed(config.FlagSourceURLFlagName)
 			providerURL := config.GetFlagSourceURL(cmd)
 			configPath := config.GetConfigPath(cmd)
 			disablePrompts := config.ShouldDisableInteractivePrompts(cmd)
@@ -37,7 +38,7 @@ func GetInitCmd() *cobra.Command {
 				return err
 			}
 
-			if err := handleConfigFile(configPath, providerURL, override, disablePrompts); err != nil {
+			if err := handleConfigFile(configPath, providerURL, explicitProviderURL, override, disablePrompts); err != nil {
 				return err
 			}
 
@@ -128,7 +129,7 @@ func updateExistingConfigFile(targetPath, providerURL string, override, disableP
 	return nil
 }
 
-func handleConfigFile(explicitConfigPath, providerURL string, override, disablePrompts bool) error {
+func handleConfigFile(explicitConfigPath, providerURL string, explicitProviderURL, override, disablePrompts bool) error {
 	if explicitConfigPath != "" {
 		exists, err := filesystem.Exists(explicitConfigPath)
 		if err != nil {
@@ -137,7 +138,7 @@ func handleConfigFile(explicitConfigPath, providerURL string, override, disableP
 		if !exists {
 			return writeConfigFile(explicitConfigPath, providerURL, fmt.Sprintf("Creating %s configuration file", explicitConfigPath))
 		}
-		if providerURL == "" && !override {
+		if !explicitProviderURL {
 			return nil
 		}
 		return updateExistingConfigFile(
@@ -171,8 +172,8 @@ func handleConfigFile(explicitConfigPath, providerURL string, override, disableP
 		return writeConfigFile(targetPath, providerURL, fmt.Sprintf("Creating %s configuration file", targetPath))
 	}
 
-	if providerURL == "" {
-		return nil // no config to write
+	if !explicitProviderURL {
+		return nil // no config update requested
 	}
 
 	return updateExistingConfigFile(

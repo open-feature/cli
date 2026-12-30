@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/open-feature/cli/internal/config"
@@ -79,17 +80,13 @@ func resolveConfigLayers(startDir string) []string {
 	var localPath string
 	dir := filepath.Clean(startDir)
 	for {
-		if projectPath == "" {
-			if found := firstExistingFile(dir, projectConfigCandidates); found != "" {
-				projectPath = found
-				localPath = firstExistingFile(dir, localOverrideCandidates)
-				break
-			}
-		}
+		// Nearest local override wins when both a subdirectory and project directory define one.
 		if localPath == "" {
-			if foundLocal := firstExistingFile(dir, localOverrideCandidates); foundLocal != "" {
-				localPath = foundLocal
-			}
+			localPath = firstExistingFile(dir, localOverrideCandidates)
+		}
+		if found := firstExistingFile(dir, projectConfigCandidates); found != "" {
+			projectPath = found
+			break
 		}
 
 		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
@@ -111,30 +108,31 @@ func resolveConfigLayers(startDir string) []string {
 	return layers
 }
 
-func loadConfigViper(startDir string) (*viper.Viper, error) {
-	v := viper.New()
-	layers := resolveConfigLayers(startDir)
-	if len(layers) == 0 {
+type configLayer struct {
+	path  string
+	viper *viper.Viper
+}
+
+// loadConfigLayers reads discovered config files and returns them ordered from highest to lowest precedence.
+func loadConfigLayers(startDir string) ([]configLayer, error) {
+	paths := resolveConfigLayers(startDir)
+	if len(paths) == 0 {
 		logger.Default.Debug("No config file found, using defaults and environment variables")
-		return v, nil
+		return nil, nil
 	}
 
-	for i, path := range layers {
+	layers := make([]configLayer, 0, len(paths))
+	for _, path := range slices.Backward(paths) {
+		v := viper.New()
 		v.SetConfigFile(path)
-		if i == 0 {
-			if err := v.ReadInConfig(); err != nil {
-				return nil, fmt.Errorf("failed to read config file %q: %w", path, err)
-			}
-			logger.Default.Debug(fmt.Sprintf("Using config file: %s", path))
-			continue
+		if err := v.ReadInConfig(); err != nil {
+			return nil, fmt.Errorf("failed to read config file %q: %w", path, err)
 		}
-		if err := v.MergeInConfig(); err != nil {
-			return nil, fmt.Errorf("failed to merge config file %q: %w", path, err)
-		}
-		logger.Default.Debug(fmt.Sprintf("Merged config file: %s", path))
+		logger.Default.Debug(fmt.Sprintf("Loaded config file: %s", path))
+		layers = append(layers, configLayer{path: path, viper: v})
 	}
 
-	return v, nil
+	return layers, nil
 }
 
 func buildFlagConfigPaths(bindPrefix, flagName string) []string {
@@ -169,7 +167,7 @@ func initializeConfig(cmd *cobra.Command, bindPrefix string) error {
 		return fmt.Errorf("failed to determine working directory: %w", err)
 	}
 
-	v, err := loadConfigViper(cwd)
+	layers, err := loadConfigLayers(cwd)
 	if err != nil {
 		return err
 	}
@@ -180,8 +178,11 @@ func initializeConfig(cmd *cobra.Command, bindPrefix string) error {
 		cmdLineFlags[f.Name] = true
 		logger.Default.Debug(fmt.Sprintf("Flag set via command line: %s=%s", f.Name, f.Value.String()))
 	})
+	if cmdLineFlags[config.FlagSourceURLFlagName] {
+		cmdLineFlags[config.ProviderURLFlagName] = true
+	}
 
-	// Apply the configuration values
+	// Apply configuration values, checking highest-precedence layer first before falling back
 	cmd.Flags().VisitAll(func(f *pflag.Flag) {
 		// Skip if flag was set on command line
 		if cmdLineFlags[f.Name] {
@@ -192,17 +193,22 @@ func initializeConfig(cmd *cobra.Command, bindPrefix string) error {
 		configPaths := buildFlagConfigPaths(bindPrefix, f.Name)
 		logger.Default.Debug(fmt.Sprintf("Looking for config value for flag %s in paths: %s", f.Name, strings.Join(configPaths, ", ")))
 
-		// Try each path in order until we find a match
-		for _, path := range configPaths {
-			if v.IsSet(path) {
-				val := v.Get(path)
-				err := f.Value.Set(fmt.Sprintf("%v", val))
-				if err != nil {
-					logger.Default.Debug(fmt.Sprintf("Error setting flag %s from config: %v", f.Name, err))
-				} else {
-					logger.Default.Debug(fmt.Sprintf("Set flag %s=%s from config path %s", f.Name, val, path))
-					break
+		matched := false
+		for _, layer := range layers {
+			for _, path := range configPaths {
+				if layer.viper.IsSet(path) {
+					val := layer.viper.Get(path)
+					if err := f.Value.Set(fmt.Sprintf("%v", val)); err != nil {
+						logger.Default.Debug(fmt.Sprintf("Error setting flag %s from %s (%s): %v", f.Name, layer.path, path, err))
+					} else {
+						logger.Default.Debug(fmt.Sprintf("Set flag %s=%s from %s (%s)", f.Name, val, layer.path, path))
+						matched = true
+						break
+					}
 				}
+			}
+			if matched {
+				break
 			}
 		}
 

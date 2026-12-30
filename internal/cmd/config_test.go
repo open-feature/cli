@@ -339,3 +339,76 @@ func TestOpenFeatureConfigEnvOverride(t *testing.T) {
 		assert.Error(t, err)
 	})
 }
+
+func TestConfigPrecedenceEdgeCases(t *testing.T) {
+	t.Run("keeps subdirectory local override when project config is in parent directory", func(t *testing.T) {
+		isolateConfigEnv(t)
+		rootDir := t.TempDir()
+		require.NoError(t, os.Mkdir(filepath.Join(rootDir, ".git"), 0o755))
+		writeTestFile(t, filepath.Join(rootDir, "openfeature.yaml"), "output: project-out\nprovider: https://project.example.com\n")
+
+		subDir := filepath.Join(rootDir, "apps", "web")
+		writeTestFile(t, filepath.Join(subDir, "openfeature.local.yaml"), "output: sub-local-out\n")
+		t.Chdir(subDir)
+
+		cmd := setupTestCommand()
+		require.NoError(t, initializeConfig(cmd, "pull"))
+		assert.Equal(t, "sub-local-out", cmd.Flag("output").Value.String())
+		assert.Equal(t, "https://project.example.com", cmd.Flag(config.ProviderURLFlagName).Value.String())
+	})
+
+	t.Run("global command-scoped key does not override project top-level key", func(t *testing.T) {
+		isolateConfigEnv(t)
+		xdgDir := t.TempDir()
+		t.Setenv("XDG_CONFIG_HOME", xdgDir)
+		writeTestFile(t, filepath.Join(xdgDir, "openfeature", "config.yaml"), `
+pull:
+  provider: https://global-pull.example.com
+  authToken: global-pull-token
+`)
+
+		projectDir := t.TempDir()
+		writeTestFile(t, filepath.Join(projectDir, "openfeature.yaml"), "provider: https://project.example.com\n")
+		writeTestFile(t, filepath.Join(projectDir, "openfeature.local.yaml"), "authToken: local-token\n")
+		t.Chdir(projectDir)
+
+		cmd := setupTestCommand()
+		require.NoError(t, initializeConfig(cmd, "pull"))
+		assert.Equal(t, "https://project.example.com", cmd.Flag(config.ProviderURLFlagName).Value.String())
+		assert.Equal(t, "local-token", cmd.Flag(config.AuthTokenFlagName).Value.String())
+	})
+
+	t.Run("normalizes alias keys per layer so project provider overrides global provider-url", func(t *testing.T) {
+		isolateConfigEnv(t)
+		xdgDir := t.TempDir()
+		t.Setenv("XDG_CONFIG_HOME", xdgDir)
+		writeTestFile(t, filepath.Join(xdgDir, "openfeature", "config.yaml"), `
+provider-url: https://global.example.com
+auth-token: global-token
+`)
+
+		projectDir := t.TempDir()
+		writeTestFile(t, filepath.Join(projectDir, "openfeature.yaml"), "provider: https://project.example.com\n")
+		writeTestFile(t, filepath.Join(projectDir, "openfeature.local.yaml"), "authToken: local-token\n")
+		t.Chdir(projectDir)
+
+		cmd := setupTestCommand()
+		require.NoError(t, initializeConfig(cmd, "pull"))
+		assert.Equal(t, "https://project.example.com", cmd.Flag(config.ProviderURLFlagName).Value.String())
+		assert.Equal(t, "local-token", cmd.Flag(config.AuthTokenFlagName).Value.String())
+	})
+
+	t.Run("explicit --flag-source-url CLI flag overrides configured provider", func(t *testing.T) {
+		isolateConfigEnv(t)
+		projectDir := t.TempDir()
+		writeTestFile(t, filepath.Join(projectDir, ".openfeature.yaml"), "provider: https://configured.example.com\n")
+		t.Chdir(projectDir)
+
+		cmd := setupTestCommand()
+		cmd.Flags().String(config.FlagSourceURLFlagName, "", "legacy url")
+		require.NoError(t, cmd.Flags().Set(config.FlagSourceURLFlagName, "https://cli-legacy.example.com"))
+
+		require.NoError(t, initializeConfig(cmd, "pull"))
+		assert.Equal(t, "https://cli-legacy.example.com", config.GetFlagSourceURL(cmd))
+	})
+}
