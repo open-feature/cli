@@ -27,6 +27,7 @@ const (
 	DefaultValueFlagName  = "default-value"
 	DescriptionFlagName   = "description"
 	TemplateFlagName      = "template"
+	ConfigFlagName        = "config"
 )
 
 // Default values for flags
@@ -72,6 +73,7 @@ func AddInitFlags(cmd *cobra.Command) {
 	cmd.Flags().String(ProviderURLFlagName, "", "The URL of the flag provider")
 	cmd.Flags().String(FlagSourceURLFlagName, "", "The URL of the flag source (deprecated: use --provider-url instead)")
 	_ = cmd.Flags().MarkDeprecated(FlagSourceURLFlagName, "use --provider-url instead")
+	cmd.Flags().String(ConfigFlagName, "", "Path to the configuration file (default \"openfeature.yaml\")")
 }
 
 // AddPullFlags adds the pull command specific flags
@@ -138,6 +140,12 @@ func GetNoInput(cmd *cobra.Command) bool {
 func GetOverride(cmd *cobra.Command) bool {
 	override, _ := cmd.Flags().GetBool(OverrideFlagName)
 	return override
+}
+
+// GetConfigPath gets the config file path from the given command
+func GetConfigPath(cmd *cobra.Command) string {
+	configPath, _ := cmd.Flags().GetString(ConfigFlagName)
+	return configPath
 }
 
 // getConfigValueWithFallback is a helper function that attempts to get a value from Viper config

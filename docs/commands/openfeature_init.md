@@ -15,6 +15,7 @@ openfeature init [flags]
 ### Options
 
 ```
+      --config string         Path to the configuration file (default "openfeature.yaml")
   -h, --help                  help for init
       --override              Override an existing configuration
       --provider-url string   The URL of the flag provider
