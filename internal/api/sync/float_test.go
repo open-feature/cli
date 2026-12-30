@@ -3,6 +3,8 @@ package sync
 import (
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/h2non/gock"
@@ -10,6 +12,8 @@ import (
 	"github.com/open-feature/cli/internal/flagset"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/xeipuuv/gojsonschema"
+	"go.yaml.in/yaml/v3"
 )
 
 func TestFloatFlagSyncSupport(t *testing.T) {
@@ -123,5 +127,56 @@ func TestFloatFlagSyncSupport(t *testing.T) {
 		assert.Equal(t, "float", putBody["type"])
 		assert.InDelta(t, 1.5, putBody["defaultValue"], 1e-9)
 		assert.True(t, gock.IsDone())
+	})
+
+	t.Run("OpenAPI FlagDefaultValue schema accepts integer, float, boolean, string, and object", func(t *testing.T) {
+		rawSpec, err := os.ReadFile(filepath.Join("..", "..", "..", "api", "v0", "sync.yaml"))
+		require.NoError(t, err)
+
+		var spec struct {
+			Components struct {
+				Schemas map[string]any `yaml:"schemas"`
+			} `yaml:"components"`
+		}
+		require.NoError(t, yaml.Unmarshal(rawSpec, &spec))
+
+		defaultSchema, ok := spec.Components.Schemas["FlagDefaultValue"]
+		require.True(t, ok, "FlagDefaultValue schema must exist in api/v0/sync.yaml")
+
+		schemaLoader := gojsonschema.NewGoLoader(defaultSchema)
+
+		validCases := []struct {
+			name  string
+			value any
+		}{
+			{name: "integer positive", value: 3},
+			{name: "integer zero", value: 0},
+			{name: "float fractional", value: 3.14},
+			{name: "boolean", value: true},
+			{name: "string", value: "variant-a"},
+			{name: "object", value: map[string]any{"nested": "value"}},
+		}
+		for _, tc := range validCases {
+			t.Run("valid/"+tc.name, func(t *testing.T) {
+				result, err := gojsonschema.Validate(schemaLoader, gojsonschema.NewGoLoader(tc.value))
+				require.NoError(t, err)
+				assert.True(t, result.Valid(), "expected %v to be valid, got errors: %v", tc.value, result.Errors())
+			})
+		}
+
+		invalidCases := []struct {
+			name  string
+			value any
+		}{
+			{name: "array", value: []any{1, 2}},
+			{name: "null", value: nil},
+		}
+		for _, tc := range invalidCases {
+			t.Run("invalid/"+tc.name, func(t *testing.T) {
+				result, err := gojsonschema.Validate(schemaLoader, gojsonschema.NewGoLoader(tc.value))
+				require.NoError(t, err)
+				assert.False(t, result.Valid(), "expected %v to be invalid", tc.value)
+			})
+		}
 	})
 }

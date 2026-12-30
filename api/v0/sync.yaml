@@ -21,7 +21,7 @@ components:
   schemas:
     FlagDefaultValue:
       description: Default value for a flag (can be boolean, string, integer, float, or object)
-      oneOf:
+      anyOf:
         - type: boolean
         - type: string
         - type: integer
