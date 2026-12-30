@@ -2,7 +2,10 @@ package cmd
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
+	"path/filepath"
+	"strings"
 	"text/template"
 
 	"github.com/open-feature/cli/internal/config"
@@ -12,6 +15,8 @@ import (
 	"github.com/pterm/pterm"
 	"github.com/spf13/cobra"
 )
+
+const defaultInitConfigPath = "openfeature.yaml"
 
 func GetInitCmd() *cobra.Command {
 	initCmd := &cobra.Command{
@@ -24,13 +29,16 @@ func GetInitCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			manifestPath := config.GetManifestPath(cmd)
 			override := config.GetOverride(cmd)
+			explicitProviderURL := cmd.Flags().Changed(config.ProviderURLFlagName) || cmd.Flags().Changed(config.FlagSourceURLFlagName)
 			providerURL := config.GetFlagSourceURL(cmd)
+			configPath := config.GetConfigPath(cmd)
+			disablePrompts := config.ShouldDisableInteractivePrompts(cmd)
 
 			if err := handleManifestCreation(manifestPath, override); err != nil {
 				return err
 			}
 
-			if err := handleConfigFile(providerURL, override); err != nil {
+			if err := handleConfigFile(configPath, providerURL, explicitProviderURL, override, disablePrompts); err != nil {
 				return err
 			}
 
@@ -84,41 +92,122 @@ func handleManifestCreation(manifestPath string, override bool) error {
 	return nil
 }
 
-func handleConfigFile(providerURL string, override bool) error {
-	configPath := ".openfeature.yaml"
-	configExists, err := filesystem.Exists(configPath)
-	if err != nil {
-		return fmt.Errorf("failed to check if config file exists: %w", err)
+func findExistingProjectConfigInFs() (string, error) {
+	for _, candidate := range projectConfigCandidates {
+		exists, err := filesystem.Exists(candidate)
+		if err != nil {
+			return "", fmt.Errorf("failed to check if config file %s exists: %w", candidate, err)
+		}
+		if exists {
+			return candidate, nil
+		}
 	}
+	return "", nil
+}
 
-	if !configExists {
-		return writeConfigFile(providerURL, "Creating .openfeature.yaml configuration file")
-	}
+func dotConfigDirExistsInFs() bool {
+	info, err := filesystem.FileSystem().Stat(".config")
+	return err == nil && info.IsDir()
+}
 
-	if providerURL == "" {
-		return nil // no config to write
-	}
-
+func updateExistingConfigFile(targetPath, providerURL string, override, disablePrompts bool, updateMessage string) error {
 	if override {
-		return writeConfigFile(providerURL, "Updating provider URL in .openfeature.yaml")
+		return writeConfigFile(targetPath, providerURL, updateMessage)
 	}
-
-	shouldOverride, err := confirmOverride("configuration file", configPath)
+	if disablePrompts {
+		logger.Default.Info("Configuration file was not modified.")
+		return nil
+	}
+	shouldOverride, err := confirmOverride("configuration file", targetPath)
 	if err != nil {
 		return fmt.Errorf("failed to get user confirmation: %w", err)
 	}
 	if shouldOverride {
-		return writeConfigFile(providerURL, "Updating provider URL in .openfeature.yaml")
+		return writeConfigFile(targetPath, providerURL, updateMessage)
 	}
-
 	logger.Default.Info("Configuration file was not modified.")
 	return nil
 }
 
-func writeConfigFile(providerURL, message string) error {
+func handleConfigFile(explicitConfigPath, providerURL string, explicitProviderURL, override, disablePrompts bool) error {
+	if explicitConfigPath != "" {
+		exists, err := filesystem.Exists(explicitConfigPath)
+		if err != nil {
+			return fmt.Errorf("failed to check if config file %s exists: %w", explicitConfigPath, err)
+		}
+		if !exists {
+			return writeConfigFile(explicitConfigPath, providerURL, fmt.Sprintf("Creating %s configuration file", explicitConfigPath))
+		}
+		if !explicitProviderURL {
+			return nil
+		}
+		return updateExistingConfigFile(
+			explicitConfigPath,
+			providerURL,
+			override,
+			disablePrompts,
+			fmt.Sprintf("Updating configuration file %s", explicitConfigPath),
+		)
+	}
+
+	existingPath, err := findExistingProjectConfigInFs()
+	if err != nil {
+		return err
+	}
+
+	if existingPath == "" {
+		targetPath := defaultInitConfigPath
+		if dotConfigDirExistsInFs() && !disablePrompts {
+			useDotConfig, promptErr := pterm.DefaultInteractiveConfirm.Show(
+				"A .config directory was found. Would you like to create .config/openfeature.yaml instead?",
+			)
+			if promptErr != nil {
+				return fmt.Errorf("failed to get user confirmation: %w", promptErr)
+			}
+			pterm.Println()
+			if useDotConfig {
+				targetPath = filepath.Join(".config", "openfeature.yaml")
+			}
+		}
+		return writeConfigFile(targetPath, providerURL, fmt.Sprintf("Creating %s configuration file", targetPath))
+	}
+
+	if !explicitProviderURL {
+		return nil // no config update requested
+	}
+
+	return updateExistingConfigFile(
+		existingPath,
+		providerURL,
+		override,
+		disablePrompts,
+		fmt.Sprintf("Updating provider URL in %s", existingPath),
+	)
+}
+
+func writeConfigFile(configPath, providerURL, message string) error {
 	pterm.Info.Println(message, pterm.LightWhite(providerURL))
-	template := getConfigTemplate(providerURL)
-	return filesystem.WriteFile(".openfeature.yaml", []byte(template))
+	if strings.EqualFold(filepath.Ext(configPath), ".json") {
+		content, err := getJSONConfigContent(providerURL)
+		if err != nil {
+			return fmt.Errorf("failed to generate JSON config: %w", err)
+		}
+		return filesystem.WriteFile(configPath, []byte(content))
+	}
+	templateContent := getConfigTemplate(providerURL)
+	return filesystem.WriteFile(configPath, []byte(templateContent))
+}
+
+func getJSONConfigContent(providerURL string) (string, error) {
+	cfg := map[string]string{}
+	if providerURL != "" {
+		cfg["provider"] = providerURL
+	}
+	data, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	return string(data) + "\n", nil
 }
 
 type configTemplateData struct {
