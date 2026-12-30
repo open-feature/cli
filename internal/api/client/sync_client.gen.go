@@ -20,6 +20,7 @@ import (
 // Defines values for ManifestFlagType.
 const (
 	ManifestFlagTypeBoolean ManifestFlagType = "boolean"
+	ManifestFlagTypeFloat   ManifestFlagType = "float"
 	ManifestFlagTypeInteger ManifestFlagType = "integer"
 	ManifestFlagTypeObject  ManifestFlagType = "object"
 	ManifestFlagTypeString  ManifestFlagType = "string"
@@ -29,6 +30,8 @@ const (
 func (e ManifestFlagType) Valid() bool {
 	switch e {
 	case ManifestFlagTypeBoolean:
+		return true
+	case ManifestFlagTypeFloat:
 		return true
 	case ManifestFlagTypeInteger:
 		return true
@@ -44,6 +47,7 @@ func (e ManifestFlagType) Valid() bool {
 // Defines values for PostOpenfeatureV0ManifestFlagsJSONBodyType.
 const (
 	PostOpenfeatureV0ManifestFlagsJSONBodyTypeBoolean PostOpenfeatureV0ManifestFlagsJSONBodyType = "boolean"
+	PostOpenfeatureV0ManifestFlagsJSONBodyTypeFloat   PostOpenfeatureV0ManifestFlagsJSONBodyType = "float"
 	PostOpenfeatureV0ManifestFlagsJSONBodyTypeInteger PostOpenfeatureV0ManifestFlagsJSONBodyType = "integer"
 	PostOpenfeatureV0ManifestFlagsJSONBodyTypeObject  PostOpenfeatureV0ManifestFlagsJSONBodyType = "object"
 	PostOpenfeatureV0ManifestFlagsJSONBodyTypeString  PostOpenfeatureV0ManifestFlagsJSONBodyType = "string"
@@ -53,6 +57,8 @@ const (
 func (e PostOpenfeatureV0ManifestFlagsJSONBodyType) Valid() bool {
 	switch e {
 	case PostOpenfeatureV0ManifestFlagsJSONBodyTypeBoolean:
+		return true
+	case PostOpenfeatureV0ManifestFlagsJSONBodyTypeFloat:
 		return true
 	case PostOpenfeatureV0ManifestFlagsJSONBodyTypeInteger:
 		return true
@@ -68,6 +74,7 @@ func (e PostOpenfeatureV0ManifestFlagsJSONBodyType) Valid() bool {
 // Defines values for PutOpenfeatureV0ManifestFlagsKeyJSONBodyType.
 const (
 	PutOpenfeatureV0ManifestFlagsKeyJSONBodyTypeBoolean PutOpenfeatureV0ManifestFlagsKeyJSONBodyType = "boolean"
+	PutOpenfeatureV0ManifestFlagsKeyJSONBodyTypeFloat   PutOpenfeatureV0ManifestFlagsKeyJSONBodyType = "float"
 	PutOpenfeatureV0ManifestFlagsKeyJSONBodyTypeInteger PutOpenfeatureV0ManifestFlagsKeyJSONBodyType = "integer"
 	PutOpenfeatureV0ManifestFlagsKeyJSONBodyTypeObject  PutOpenfeatureV0ManifestFlagsKeyJSONBodyType = "object"
 	PutOpenfeatureV0ManifestFlagsKeyJSONBodyTypeString  PutOpenfeatureV0ManifestFlagsKeyJSONBodyType = "string"
@@ -77,6 +84,8 @@ const (
 func (e PutOpenfeatureV0ManifestFlagsKeyJSONBodyType) Valid() bool {
 	switch e {
 	case PutOpenfeatureV0ManifestFlagsKeyJSONBodyTypeBoolean:
+		return true
+	case PutOpenfeatureV0ManifestFlagsKeyJSONBodyTypeFloat:
 		return true
 	case PutOpenfeatureV0ManifestFlagsKeyJSONBodyTypeInteger:
 		return true
@@ -129,7 +138,7 @@ type ErrorResponse struct {
 	} `json:"error"`
 }
 
-// FlagDefaultValue Default value for a flag (can be boolean, string, integer, or object)
+// FlagDefaultValue Default value for a flag (can be boolean, string, integer, float, or object)
 type FlagDefaultValue struct {
 	union json.RawMessage
 }
@@ -144,7 +153,10 @@ type FlagDefaultValue1 = string
 type FlagDefaultValue2 = int
 
 // FlagDefaultValue3 defines model for FlagDefaultValue.3.
-type FlagDefaultValue3 = map[string]interface{}
+type FlagDefaultValue3 = float64
+
+// FlagDefaultValue4 defines model for FlagDefaultValue.4.
+type FlagDefaultValue4 = map[string]interface{}
 
 // ManifestEnvelope defines model for ManifestEnvelope.
 type ManifestEnvelope struct {
@@ -153,7 +165,7 @@ type ManifestEnvelope struct {
 
 // ManifestFlag defines model for ManifestFlag.
 type ManifestFlag struct {
-	// DefaultValue Default value for a flag (can be boolean, string, integer, or object)
+	// DefaultValue Default value for a flag (can be boolean, string, integer, float, or object)
 	DefaultValue FlagDefaultValue `json:"defaultValue"`
 
 	// Description Optional flag description.
@@ -192,7 +204,7 @@ type ManifestFlagResponse struct {
 
 // PostOpenfeatureV0ManifestFlagsJSONBody defines parameters for PostOpenfeatureV0ManifestFlags.
 type PostOpenfeatureV0ManifestFlagsJSONBody struct {
-	// DefaultValue Default value for a flag (can be boolean, string, integer, or object)
+	// DefaultValue Default value for a flag (can be boolean, string, integer, float, or object)
 	DefaultValue FlagDefaultValue `json:"defaultValue"`
 
 	// Description Example: Enable the new search experience.
@@ -213,7 +225,7 @@ type PostOpenfeatureV0ManifestFlagsJSONBodyType string
 
 // PutOpenfeatureV0ManifestFlagsKeyJSONBody defines parameters for PutOpenfeatureV0ManifestFlagsKey.
 type PutOpenfeatureV0ManifestFlagsKeyJSONBody struct {
-	// DefaultValue Default value for a flag (can be boolean, string, integer, or object)
+	// DefaultValue Default value for a flag (can be boolean, string, integer, float, or object)
 	DefaultValue *FlagDefaultValue `json:"defaultValue,omitempty"`
 	Description  *string           `json:"description,omitempty"`
 
@@ -328,6 +340,32 @@ func (t *FlagDefaultValue) FromFlagDefaultValue3(v FlagDefaultValue3) error {
 
 // MergeFlagDefaultValue3 performs a merge with any union data inside the FlagDefaultValue, using the provided FlagDefaultValue3
 func (t *FlagDefaultValue) MergeFlagDefaultValue3(v FlagDefaultValue3) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsFlagDefaultValue4 returns the union data inside the FlagDefaultValue as a FlagDefaultValue4
+func (t FlagDefaultValue) AsFlagDefaultValue4() (FlagDefaultValue4, error) {
+	var body FlagDefaultValue4
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromFlagDefaultValue4 overwrites any union data inside the FlagDefaultValue as the provided FlagDefaultValue4
+func (t *FlagDefaultValue) FromFlagDefaultValue4(v FlagDefaultValue4) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeFlagDefaultValue4 performs a merge with any union data inside the FlagDefaultValue, using the provided FlagDefaultValue4
+func (t *FlagDefaultValue) MergeFlagDefaultValue4(v FlagDefaultValue4) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
